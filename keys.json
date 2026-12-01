@@ -1,5 +1,5 @@
 {
- "v": 1,
+ "v": 2,
  "labels": {
   "shopee": "Shopee",
   "tiktok": "TikTok",
@@ -8,7 +8,7 @@
   "prmkt": "Pr_MKT",
   "finance": "Finance",
   "deal": "Deal",
-  "common": "Danh m\u1ee5c (chung)"
+  "common": "Danh mục (chung)"
  },
  "files": {
   "shopee/data/sku_daily.csv": "shopee",
@@ -38,12 +38,5 @@
   "deal/watch/warnings.json": "deal",
   "deal/index.html": "deal",
   "category/data/item_cat.csv": "common"
- },
- "users": {
-  "fcf4e46973a4e46e": {
-   "s": "Wv1WnmsPLc0At3fu8jzD2g==",
-   "i": 310000,
-   "w": "wMDSRZ0EvEcViEj/JbjKr8AKPtxK3Ps0672zbHKaau4vAJBb72z0dQ/UBVBV1AbqoT76TbPbN+OTX0vTvK1Ypt9wpxxSXRLDnbZlq/deENgMQjOqKgIKfjFvrL1wdNUGL/gsLS8u3lhKYJQFBE93Eu0jiyvE2XVX99+3HTWMXgKIyzv9PKqPU43ZE5y4ETR1Inif6IsoJmkNEgwOp2qjJSpPtoQVOPv/YQvL5vTen1LI/hjsC+YLv2eKBU5dugwwQQ56hH1m69X7s68Uv0B7ylgVGZ1OOtQ3hOLpb9FeL46KWM1Yq3Aypysm/Muq8R3WJTbYs/ThQU5p1TAJw7bMUmKiNoiueE77KQog94G/fbj++C8bK+++S4gocX+0G9+nmeLhxKYk2hbITBCfeH1vRbetw1PigtTLraP4wQp1LA7C1U8gCZbF5drOBK8TQ5pNZ7crlX8oSX4QH8S1tb8jhzbyjlW2UxIRZ9n7Bq2n2BHhH8UEQG4OADBSIAQ0hZCdGciHHghFfcu3mKkQDb1qipvxdS0P4DZvoAAtex1p88v31fjeojfhGbZEGi8vBRxy/sxlyMGTZ/ku6pBxFDe116/JZUJVwwHLitPxRGrp4dLKE6gLD1JbtryzdsEjEYt2FUhb2bUx/VW7xg67wDjFCOtcrPrMxauxadrF9YyeaQ=="
-  }
  }
 }

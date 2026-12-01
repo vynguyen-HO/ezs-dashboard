@@ -863,21 +863,54 @@ function finExport(){const E=window.__finExp;if(!E)return;const q=v=>{v=String(v
   const flt=`# Bộ lọc: ${fd(E.f)}–${fd(E.t)} · ${E.SP?'Shop':'Tài khoản'}: ${S.finAcc==='all'?'Tất cả':S.finAcc}${E.SP?'':' · Trạng thái: '+(S.finSt==='all'?'Tất cả':S.finSt)} · Loại: ${S.finKind==='all'?'Tất cả':S.finKind}`;
   const csvTxt='﻿'+[[flt],H,...rows,tot].map(r=>r.map(q).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvTxt],{type:'text/csv;charset=utf-8'}));a.download=`finance_${E.pf.toLowerCase()}_${E.f}_${E.t}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-const NAV=[['Tổng quan',[['overview','📊','Tổng quan']]],['By Channel',[['shopee',ICON.shopee,'Shopee','Live + Video'],['tiktok',ICON.tiktok,'TikTok','HO + MCN'],['web',ICON.web,'Hannaholala.com','Web'],['media','📣','Media','Ads'],['prmkt','📱','Pr_MKT']]],['Analytics',[['brand','🏷️','By Brand'],['product','📦','By Product'],['deal','⚖️','Deal Compare','3 kênh'],['crm','🤝','CRM Brand','mini']]],['Finance',[['finmeta','🧾','Invoice Meta Ads'],['fintt','🧾','Invoice TikTok'],['finsp','💱','Transaction Shopee']]]];
-const VIEWS={finmeta:vFin,fintt:vFin,finsp:vFin,deal:vDeal,overview:vOverview,shopee:vShopee,tiktok:vTiktok,web:vWeb,media:vMedia,prmkt:vPrmkt,brand:vBrand,product:vProduct,crm:vCrm};
-const TITLES={finmeta:'Invoice Meta Ads',fintt:'Invoice TikTok',finsp:'Transaction Shopee',deal:'Deal Compare 3 kênh',overview:'Tổng quan',shopee:'Shopee',tiktok:'TikTok',web:'Hannaholala.com',media:'Media',prmkt:'Pr_MKT',brand:'By Brand',product:'By Product',crm:'CRM Brand'};
-const NEED={finmeta:['fin'],fintt:['fin'],finsp:['fin'],deal:[],overview:['sh','tt','web','md','pr','ttp'],shopee:['sh','ttp','web'],tiktok:['tt','ttp','web'],web:['web','sh','ttp'],media:['md'],prmkt:['pr'],brand:['sh','ttp','web','tt'],product:['sh','ttp','web'],crm:['sh','ttp','web']};
+const NAV=[['Tổng quan',[['overview','📊','Tổng quan']]],['By Channel',[['shopee',ICON.shopee,'Shopee','Live + Video'],['tiktok',ICON.tiktok,'TikTok','HO + MCN'],['web',ICON.web,'Hannaholala.com','Web'],['media','📣','Media','Ads'],['prmkt','📱','Pr_MKT']]],['Analytics',[['brand','🏷️','By Brand'],['product','📦','By Product'],['deal','⚖️','Deal Compare','3 kênh'],['crm','🤝','CRM Brand','mini']]],['Finance',[['finmeta','🧾','Invoice Meta Ads'],['fintt','🧾','Invoice TikTok'],['finsp','💱','Transaction Shopee']]],['Quản trị',[['users','👥','Users']]]];
+const VIEWS={users:()=>'<div id="usersBox" class="loading">Đang tải danh sách…</div>',finmeta:vFin,fintt:vFin,finsp:vFin,deal:vDeal,overview:vOverview,shopee:vShopee,tiktok:vTiktok,web:vWeb,media:vMedia,prmkt:vPrmkt,brand:vBrand,product:vProduct,crm:vCrm};
+const TITLES={users:'Users · phân quyền',finmeta:'Invoice Meta Ads',fintt:'Invoice TikTok',finsp:'Transaction Shopee',deal:'Deal Compare 3 kênh',overview:'Tổng quan',shopee:'Shopee',tiktok:'TikTok',web:'Hannaholala.com',media:'Media',prmkt:'Pr_MKT',brand:'By Brand',product:'By Product',crm:'CRM Brand'};
+const NEED={users:[],finmeta:['fin'],fintt:['fin'],finsp:['fin'],deal:[],overview:['sh','tt','web','md','pr','ttp'],shopee:['sh','ttp','web'],tiktok:['tt','ttp','web'],web:['web','sh','ttp'],media:['md'],prmkt:['pr'],brand:['sh','ttp','web','tt'],product:['sh','ttp','web'],crm:['sh','ttp','web']};
 for(const v of ['overview','shopee','tiktok','web','product','brand','crm'])NEED[v].push('cat');
 const BRAND_VIEWS=['overview','shopee','tiktok','web','product','brand','crm'];
 /* quyền xem theo kênh (crypt.js) */
 const VCH={overview:['shopee','tiktok','website','media','prmkt'],shopee:['shopee'],tiktok:['tiktok'],web:['website'],media:['media'],prmkt:['prmkt'],finmeta:['finance'],fintt:['finance'],finsp:['finance'],deal:['deal'],
   brand:['shopee','tiktok','website'],product:['shopee','tiktok','website'],crm:['shopee','tiktok','website']};
-const canSee=v=>(VCH[v]||[]).some(EZ.has);
+const canSee=v=>v==='users'?EZ.isAdmin():(VCH[v]||[]).some(EZ.has);
 let dealHTML=null;
 async function loadDeal(){const f=$('#dealFrame');if(!f)return;
   try{if(!dealHTML)dealHTML=(await EZ.text('deal/index.html')).replace(/<head>/i,'<head><base href="'+new URL('../deal/',location.href).href+'">');
     f.srcdoc=dealHTML;const a=$('#dealFull');if(a)a.onclick=e=>{e.preventDefault();const w=window.open(URL.createObjectURL(new Blob([dealHTML],{type:'text/html'})),'_blank')}}
   catch(e){f.replaceWith(Object.assign(document.createElement('div'),{className:'loading',textContent:'Không tải được Deal Compare'}))}}
+/* tab Users (chỉ admin): users/{email} = {channels, admin} trên Firestore; khoá kênh nạp 1 lần từ ~/.config/ezs-crypt/channel_keys.json */
+async function loadUsers(){const B=$('#usersBox');if(!B)return;const db=EZ.db,M=await EZ.meta();
+  const CH=Object.keys(M.labels).filter(c=>c!=='common'),lab=c=>M.labels[c];
+  let us,ks;try{[us,ks]=await Promise.all([db.collection('users').get(),db.collection('keys').get()])}catch(e){B.textContent='Không tải được: '+(e.code||e.message);return}
+  const have=new Set(ks.docs.filter(d=>d.data().k).map(d=>d.id)),miss=Object.keys(M.labels).filter(c=>!have.has(c));
+  const rows=us.docs.map(d=>({e:d.id,...d.data()})).sort((a,b)=>(b.admin?1:0)-(a.admin?1:0)||a.e.localeCompare(b.e));
+  const cb=(e,c,on)=>`<td style="text-align:center"><input type="checkbox" data-u="${esc(e)}" data-c="${c}" ${on?'checked':''}></td>`;
+  B.className='';B.innerHTML=`${miss.length?`<div class="table-wrap" style="padding:14px 16px;margin-bottom:14px;border-color:#F59E0B"><b>Chưa nạp khoá cho: ${miss.map(lab).join(', ')}</b><br><span style="font-size:13px;color:var(--text-2)">Chọn file <code>channel_keys.json</code> (thư mục <code>~/.config/ezs-crypt</code> trên máy chạy cập nhật). Khoá chỉ lưu trên Firebase, người dùng chỉ đọc được khoá kênh của mình.</span><br><input type="file" id="ukf" accept=".json" style="margin-top:8px"></div>`:''}
+  <div class="table-wrap" style="padding:14px 16px;margin-bottom:14px"><b>Thêm người dùng</b><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px">
+   <input type="email" id="uNew" placeholder="ten@hannaholala.com" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;min-width:240px">
+   ${CH.map(c=>`<label style="font-size:13px"><input type="checkbox" data-n="${c}"> ${lab(c)}</label>`).join('')}
+   <label style="font-size:13px"><input type="checkbox" data-n="admin"> Admin</label><button class="tbtn active" id="uAdd">Thêm</button><span id="uMsg" style="font-size:13px"></span></div>
+   <div style="font-size:12px;color:var(--text-3);margin-top:8px">Mail phải là tài khoản Google (Google Workspace hoặc Gmail). Admin xem được mọi kênh và vào được tab này. Danh mục sản phẩm dùng chung cho mọi người.</div></div>
+  <div class="table-wrap" style="padding:0;overflow:auto"><div class="tscroll"><table><thead><tr><th>Mail</th>${CH.map(c=>`<th style="text-align:center">${lab(c)}</th>`).join('')}<th style="text-align:center">Admin</th><th></th></tr></thead>
+   <tbody>${rows.map(r=>`<tr><td>${esc(r.e)}${r.e===EZ.name()?' <span class="tag">bạn</span>':''}</td>${CH.map(c=>cb(r.e,c,r.admin||(r.channels||[]).includes(c))).join('')}${cb(r.e,'admin',r.admin)}
+     <td style="white-space:nowrap">${r.e===EZ.name()?'':`<a href="#" data-del="${esc(r.e)}" style="color:#B91C1C">Xoá</a>`}</td></tr>`).join('')||'<tr><td colspan="99">Chưa có ai</td></tr>'}</tbody></table></div></div>
+  <div style="font-size:12px;color:var(--text-3);margin-top:8px">Tick / bỏ tick lưu ngay; người dùng thấy thay đổi khi tải lại trang. Muốn chặn hẳn người đã nghỉ, sau khi xoá nên đổi khoá các kênh họ từng xem (ezcrypt.py rotate) và nạp lại khoá.</div>`;
+  const msg=(t,ok)=>{const m=$('#uMsg');if(m){m.textContent=t;m.style.color=ok?'#047857':'#B91C1C'}};
+  const fail=e=>{alert('Không lưu được: '+(e.code||e.message));loadUsers()};
+  B.querySelectorAll('input[data-u]').forEach(x=>x.onchange=()=>{const e=x.dataset.u,ref=db.collection('users').doc(e);
+    if(x.dataset.c==='admin'){if(e===EZ.name()&&!x.checked&&!confirm('Bỏ quyền admin của chính bạn?')){x.checked=true;return}ref.update({admin:x.checked}).then(loadUsers,fail);return}
+    const r=rows.find(r=>r.e===e);if(r.admin){x.checked=true;return}
+    ref.update({channels:x.checked?firebase.firestore.FieldValue.arrayUnion(x.dataset.c):firebase.firestore.FieldValue.arrayRemove(x.dataset.c)}).catch(fail)});
+  B.querySelectorAll('[data-del]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const e=a.dataset.del;if(confirm('Xoá quyền của '+e+'?'))db.collection('users').doc(e).delete().then(loadUsers,fail)});
+  const add=$('#uAdd');if(add)add.onclick=async()=>{const e=$('#uNew').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return msg('Mail không hợp lệ');
+    const ch=CH.filter(c=>B.querySelector(`[data-n="${c}"]`).checked),ad=B.querySelector('[data-n="admin"]').checked;
+    if(!ch.length&&!ad)return msg('Chọn ít nhất 1 kênh');
+    try{await db.collection('users').doc(e).set({channels:ch,admin:ad,by:EZ.name(),at:firebase.firestore.FieldValue.serverTimestamp()});loadUsers()}catch(x){msg('Không lưu được: '+(x.code||x.message))}};
+  const kf=$('#ukf');if(kf)kf.onchange=async()=>{try{const K=JSON.parse(await kf.files[0].text()),b=db.batch();let n=0;
+      for(const c of Object.keys(M.labels))if(typeof K[c]==='string'&&ub64ok(K[c])){b.set(db.collection('keys').doc(c),{k:K[c]});n++}
+      if(!n)throw new Error('file không đúng');await b.commit();alert('Đã nạp khoá '+n+' kênh. Tải lại trang để xem dữ liệu.');loadUsers()}catch(x){alert('Không nạp được: '+(x.code||x.message))}};
+}
+const ub64ok=s=>{try{return atob(s).length===32}catch(e){return false}};
 function render(){NEED[S.view].forEach(load);
   const lm=LME;
   $('#nav').innerHTML=NAV.map(([lab,it])=>[lab,it.filter(x=>canSee(x[0]))]).filter(x=>x[1].length).map(([lab,items])=>`<div class="nav-section"><div class="nav-label">${lab}</div>${items.map(([k,ic,l,b])=>`<a class="nav-item ${S.view===k?'active':''}" href="#${k}"><span class="icon">${ic}</span>${l}${b?`<span class="badge">${b}</span>`:''}</a>`).join('')}</div>`).join('');
@@ -887,7 +920,7 @@ function render(){NEED[S.view].forEach(load);
    <div class="time-btns">${[['d','Hôm qua '+fd(YD)],['mtd','MTD T'+(+today.slice(5,7))],['ytd','YTD '+today.slice(0,4)],['7','7 ngày'],['30','30 ngày'],['lm','Tháng '+(+lm.slice(5,7))],['c','📅 Tuỳ chọn']].map(([k,l])=>`<button class="tbtn ${S.p===k||(k==='c'&&S.p==='')?'active':''}" data-p="${k}">${l}</button>`).join('')}
    ${BRAND_VIEWS.includes(S.view)?brandPicker()+catPicker():''}
    ${S.p===''||S.showDates?`<span class="dates"><input type="date" id="from" value="${S.f}"> – <input type="date" id="to" value="${S.t}"></span>`:''}</div>`;
-  $('#content').innerHTML=VIEWS[S.view]();if(S.view==='deal'){loadWatch();loadDeal()}
+  $('#content').innerHTML=VIEWS[S.view]();if(S.view==='deal'){loadWatch();loadDeal()}if(S.view==='users')loadUsers();
   flushCharts();
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{if(b.dataset.p==='c'){S.showDates=!S.showDates;render();return}S.showDates=false;S.p=b.dataset.p;[S.f,S.t]=preset(S.p);render()});
   ['from','to'].forEach(id=>{const e=document.getElementById(id);if(e)e.onchange=()=>{const a=$('#from').value,b=$('#to').value;if(!a||!b)return;S.p='';[S.f,S.t]=a>b?[b,a]:[a,b];render()}});
