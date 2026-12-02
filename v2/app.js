@@ -254,7 +254,9 @@ function delta(x,good=1){if(x==null)return '<div class="kpi-delta flat">– so v
 const kpi=(label,val,cls,d,sub)=>`<div class="kpi-card ${cls||''}"><div class="kpi-label">${label}</div><div class="kpi-value">${val}</div>${d??''}${sub?`<div class="kpi-sub">${sub}</div>`:''}</div>`;
 const sub=(l,v,s)=>`<div class="sub-kpi"><span class="sub-kpi-label">${l}</span><span class="sub-kpi-val">${v}${s?` <small>${s}</small>`:''}</span></div>`;
 const secHead=(t,p,cls='pill-fresh')=>`<div class="sec-head"><h2>${t}</h2>${p?`<span class="pill ${cls}">${p}</span>`:''}</div>`;
-const fresh=max=>max?(max>=S.t?['Số tới '+fd(max),'pill-fresh']:['Số tới '+fd(max)+' · chưa có ngày sau','pill-cached']):['',''];
+/* 'số tới' không vượt ngày cuối kỳ đang xem */
+const capT=m=>m&&m>S.t?S.t:m;
+const fresh=max=>max?(max>=S.t?['Số tới '+fd(capT(max)),'pill-fresh']:['Số tới '+fd(max)+' · chưa có ngày sau','pill-cached']):['',''];
 const rank=i=>`<span class="rank ${i<3?'rank-'+(i+1):'rank-n'}">${i+1}</span>`;
 const sel=(id,label,val,opts)=>`<div class="fg"><label>${label}</label><select data-s="${id}">${opts.map(([k,l])=>`<option value="${k}" ${val===k?'selected':''}>${l}</option>`).join('')}</select></div>`;
 const chTag=c=>c==='HO'?'<span class="tag tag-ho">HO</span>':c==='MCN'?'<span class="tag tag-mcn">MCN</span>':esc(c);
@@ -289,7 +291,7 @@ function flushCharts(){CH.splice(0).forEach(c=>c.destroy());if(!window.Chart){qu
 
 /* ---------- views ---------- */
 const modHead=(t,cls,go,note)=>`<div class="module-head"><span class="mod-dot ${cls}"></span><h2>${t}</h2>${note?`<span class="mod-note">${note}</span>`:''}${go?`<a class="mod-link" href="#${go}">Xem chi tiết ›</a>`:''}</div>`;
-function chCard(o){return `<div class="ch-card ${o.cls}" ${o.go?`data-go="${o.go}"`:''}><div class="ch-top"><b>${o.icon} ${o.name}</b>${o.max?`<span class="pill ${o.max>=S.t?'pill-fresh':'pill-cached'}">số tới ${fd(o.max)}</span>`:''}</div>
+function chCard(o){return `<div class="ch-card ${o.cls}" ${o.go?`data-go="${o.go}"`:''}><div class="ch-top"><b>${o.icon} ${o.name}</b>${o.max?`<span class="pill ${o.max>=S.t?'pill-fresh':'pill-cached'}">số tới ${fd(capT(o.max))}</span>`:''}</div>
   ${o.na?`<div class="ch-na">${o.na}</div>`:`<div class="ch-gmv">${o.val}</div>${o.delta}
   <div class="ch-share"><i style="width:${Math.min(100,(o.share||0)*100)}%"></i></div><div class="kpi-sub">${pct(o.share)} GMV tổng</div>
   <div class="ch-body">${o.lines.join('')}</div>`}</div>`}
@@ -332,7 +334,7 @@ function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
     const X=chartDays(f,t),SP=series(D.md.rows,X[0],X[X.length-1],r=>r.sp),RV=series(D.md.rows,X[0],X[X.length-1],r=>r.rv);
     h+=`<div class="chart-grid wide">${chartCard('ov-md','Spend & Ad GMV theo ngày',`ROAS/ROI trục phải · ${fd(X[0])} – ${fd(X[X.length-1])}`)}<div class="chart-card"><h3>Theo kênh ads</h3><p class="sub">Spend · ROAS (TikTok: ROI)</p>
       ${['Meta','TikTok','Shopee'].map(c=>{const x=mdTot(f,t,c),xp=mdTot(pf,pt,c);return sub(c,money(x.sp),roasL(c)+' '+xx(x.roas)+' · '+(chg(x.sp,xp.sp)==null?'–':(chg(x.sp,xp.sp)>=0?'+':'')+pct(chg(x.sp,xp.sp))))}).join('')}
-      ${sub('Số tới',fd(D.md.max))}</div></div>`;
+      ${sub('Số tới',fd(capT(D.md.max)))}</div></div>`;
     plot('ov-md',barCfg(X.map(fd),[{label:'Spend',data:X.map(d=>SP[d]||0),backgroundColor:C.web2,borderRadius:3},{label:'Ad GMV',data:X.map(d=>RV[d]||0),backgroundColor:C.web,borderRadius:3},
       {label:'ROAS/ROI',data:X.map(d=>SP[d]?RV[d]/SP[d]:null),type:'line',yAxisID:'y1',borderColor:C.gold,backgroundColor:C.gold,pointRadius:2,tension:.3}],{stacked:false,line:true}))}
   h+=`</section>`;
@@ -843,7 +845,7 @@ const FIN={finmeta:['Meta','Invoice Meta Ads','Billing Hub · Payment activity',
 const stTag=v=>/^paid|thành công|success|completed/i.test(v)?`<span class="st-on">${esc(v)}</span>`:/fail|thất bại|declin/i.test(v)?`<span class="st-bad">${esc(v)}</span>`:esc(v||'–');
 const vnd=v=>v==null||!isFinite(v)?'–':Math.round(v).toLocaleString('vi-VN')+' ₫';
 function vFin(){const [pf,title,src,docL]=FIN[S.view];const [f,t]=[S.f,S.t];
-  let h=secHead('💳 Finance — '+title,D.fin&&D.fin.max[pf]?'Số tới '+fd(D.fin.max[pf]):'');
+  let h=secHead('💳 Finance — '+title,D.fin&&D.fin.max[pf]?'Số tới '+fd(capT(D.fin.max[pf])):'');
   if(!ready('fin'))return h+waitBox('fin');
   const all=D.fin.rows.filter(r=>r.pf===pf);
   if(!all.length)return h+`<div class="info">Chưa có dữ liệu ${esc(title)}. Nguồn: ${esc(src)}.</div>`;
@@ -931,7 +933,7 @@ const ub64ok=s=>{try{return atob(s).length===32}catch(e){return false}};
 function render(){NEED[S.view].forEach(load);
   const lm=LME;
   $('#nav').innerHTML=NAV.map(([lab,it])=>[lab,it.filter(x=>canSee(x[0]))]).filter(x=>x[1].length).map(([lab,items])=>`<div class="nav-section"><div class="nav-label">${lab}</div>${items.map(([k,ic,l,b])=>`<a class="nav-item ${S.view===k?'active':''}" href="#${k}"><span class="icon">${ic}</span>${l}${b?`<span class="badge">${b}</span>`:''}</a>`).join('')}</div>`).join('');
-  const upd=[['Shopee',D.sh],['TikTok',D.tt],['Website',D.web],['Media',D.md]].filter(x=>x[1]).map(([n,d])=>`${n} ${fd(d.max)}`).join(' · ');
+  const upd=[['Shopee',D.sh],['TikTok',D.tt],['Website',D.web],['Media',D.md]].filter(x=>x[1]).map(([n,d])=>`${n} ${fd(capT(d.max))}`).join(' · ');
   {const m=$('#mTitle');if(m)m.textContent=TITLES[S.view]}
   $('#topbar').innerHTML=`<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap"><span class="topbar-title">${TITLES[S.view]}</span><span class="topbar-sub">${S.f===S.t?fd(S.f):fd(S.f)+' – '+fd(S.t)}${upd?' · số tới: '+upd:''}</span></div>
    <div class="time-btns">${[['d','Hôm qua '+fd(YD)],['mtd','MTD T'+(+today.slice(5,7))],['ytd','YTD '+today.slice(0,4)],['7','7 ngày'],['30','30 ngày'],['lm','Tháng '+(+lm.slice(5,7))],['c','📅 Tuỳ chọn']].map(([k,l])=>`<button class="tbtn ${S.p===k||(k==='c'&&S.p==='')?'active':''}" data-p="${k}">${l}</button>`).join('')}
