@@ -938,10 +938,10 @@ function render(){NEED[S.view].forEach(load);
 function menu(open){document.body.classList.toggle('menu-open',open);const b=$('#menuBtn');if(b)b.setAttribute('aria-expanded',open?'true':'false')}
 document.addEventListener('click',e=>{if(e.target.closest('#menuBtn'))menu(!document.body.classList.contains('menu-open'));else if(e.target.closest('#scrim')||e.target.closest('.sidebar .nav-item'))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
-function route(){const v=location.hash.slice(1);S.view=VIEWS[v]&&canSee(v)?v:(Object.keys(VCH).find(canSee)||'overview');render();window.scrollTo({top:0})}
+function route(){const v=location.hash.slice(1);S.view=VIEWS[v]&&canSee(v)?v:(Object.keys(VCH).find(canSee)||(EZ.isAdmin()?'users':'overview'));render();window.scrollTo({top:0})}
 [S.f,S.t]=preset(S.p);
 EZ.ready.then(()=>{
   {const f=$('.sidebar-foot');if(f){f.innerHTML='';f.append('Đăng nhập: ',Object.assign(document.createElement('b'),{textContent:EZ.name()||''}),' · ',Object.assign(document.createElement('a'),{href:'#',textContent:'Đăng xuất',onclick:e=>{e.preventDefault();EZ.logout()}}))}}
-  if(!Object.keys(VCH).some(canSee)){$('#content').innerHTML='<div class="loading">Tài khoản chưa được cấp kênh nào.</div>';return}
+  if(!Object.keys(VCH).some(canSee)&&!EZ.isAdmin()){$('#content').innerHTML='<div class="loading">Tài khoản chưa được cấp kênh nào.</div>';return}
   window.addEventListener('hashchange',route);route()});
 })();
