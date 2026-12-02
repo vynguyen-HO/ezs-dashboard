@@ -1,8 +1,1 @@
-/* Cấu hình web của project Firebase (Project settings → General → Your apps → Web app → Config).
-   Không phải bí mật: quyền đọc khoá do Firestore rules quyết định (tools/crypt/firestore.rules). */
-window.EZS_FIREBASE={
-  apiKey:'',
-  authDomain:'',
-  projectId:'',
-  appId:''
-};
+window.EZS_FIREBASE={ apiKey:'AIzaSyDFZp-a1dZUePwv9PyS_l_Smv8M6xpAKYU', authDomain:'ezs-dashboard.firebaseapp.com', projectId:'ezs-dashboard', appId:'1:317223540423:web:c3300622f47b39106a90e2' };

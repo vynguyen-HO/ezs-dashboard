@@ -39,8 +39,10 @@ const ready=new Promise(res=>{let done=false;
   auth.onAuthStateChanged(async u=>{
     if(done){if(!u)location.reload();return}
     if(!u)return show();
-    try{const M=await metaP,me=await db.collection('users').doc(mail(u)).get();
-      if(!me.exists)return show('Mail '+mail(u)+' chưa được cấp quyền. Nhờ admin thêm vào tab Users.');
+    try{const M=await metaP,ref=db.collection('users').doc(mail(u));let me=await ref.get().catch(()=>null);
+      /* lần đầu của chủ dashboard (OWNER trong rules): tự tạo hồ sơ admin; người khác bị rules chặn */
+      if(!me||!me.exists){try{await ref.set({channels:[],admin:true,by:'owner'});me=await ref.get()}catch(e){me=null}}
+      if(!me||!me.exists)return show('Mail '+mail(u)+' chưa được cấp quyền. Nhờ admin thêm vào tab Users.');
       const d=me.data(),chans=d.admin?Object.keys(M.labels):[...new Set([...(d.channels||[]),'common'])];
       const k={};await Promise.all(chans.map(c=>db.collection('keys').doc(c).get().then(s=>{if(s.exists&&s.data().k)k[c]=s.data().k}).catch(()=>{})));
       A={n:mail(u),admin:!!d.admin,k};done=true;box.remove();res(A)}
