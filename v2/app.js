@@ -872,7 +872,9 @@ const BRAND_VIEWS=['overview','shopee','tiktok','web','product','brand','crm'];
 /* quyền xem theo kênh (crypt.js) */
 const VCH={overview:['shopee','tiktok','website','media','prmkt'],shopee:['shopee'],tiktok:['tiktok'],web:['website'],media:['media'],prmkt:['prmkt'],finmeta:['finance'],fintt:['finance'],finsp:['finance'],deal:['deal'],
   brand:['shopee','tiktok','website'],product:['shopee','tiktok','website'],crm:['shopee','tiktok','website']};
-const canSee=v=>v==='users'?EZ.isAdmin():(VCH[v]||[]).some(EZ.has);
+/* By Brand / By Product / CRM: cần thêm quyền 'analytics' (chỉ là quyền xem, số vẫn giới hạn theo kênh có khoá) */
+const VPERM={brand:'analytics',product:'analytics',crm:'analytics'};
+const canSee=v=>v==='users'?EZ.isAdmin():(!VPERM[v]||EZ.perm(VPERM[v]))&&(VCH[v]||[]).some(EZ.has);
 let dealHTML=null;
 async function loadDeal(){const f=$('#dealFrame');if(!f)return;
   try{if(!dealHTML)dealHTML=(await EZ.text('deal/index.html')).replace(/<head>/i,'<head><base href="'+new URL('../deal/',location.href).href+'">');
@@ -880,7 +882,8 @@ async function loadDeal(){const f=$('#dealFrame');if(!f)return;
   catch(e){f.replaceWith(Object.assign(document.createElement('div'),{className:'loading',textContent:'Không tải được Deal Compare'}))}}
 /* tab Users (chỉ admin): users/{email} = {channels, admin} trên Firestore; khoá kênh nạp 1 lần từ ~/.config/ezs-crypt/channel_keys.json */
 async function loadUsers(){const B=$('#usersBox');if(!B)return;const db=EZ.db,M=await EZ.meta();
-  const CH=Object.keys(M.labels).filter(c=>c!=='common'),lab=c=>M.labels[c];
+  const CH=Object.keys(M.labels).filter(c=>c!=='common');{const i=CH.indexOf('deal');CH.splice(i<0?CH.length:i,0,'analytics')}
+  const lab=c=>c==='analytics'?'Analytics':M.labels[c];
   let us,ks;try{[us,ks]=await Promise.all([db.collection('users').get(),db.collection('keys').get()])}catch(e){B.textContent='Không tải được: '+(e.code||e.message);return}
   const have=new Set(ks.docs.filter(d=>d.data().k).map(d=>d.id)),miss=Object.keys(M.labels).filter(c=>!have.has(c));
   const rows=us.docs.map(d=>({e:d.id,...d.data()})).sort((a,b)=>(b.admin?1:0)-(a.admin?1:0)||a.e.localeCompare(b.e));
@@ -890,7 +893,7 @@ async function loadUsers(){const B=$('#usersBox');if(!B)return;const db=EZ.db,M=
    <input type="email" id="uNew" placeholder="ten@hannaholala.com" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;min-width:240px">
    ${CH.map(c=>`<label style="font-size:13px"><input type="checkbox" data-n="${c}"> ${lab(c)}</label>`).join('')}
    <label style="font-size:13px"><input type="checkbox" data-n="admin"> Admin</label><button class="tbtn active" id="uAdd">Thêm</button><span id="uMsg" style="font-size:13px"></span></div>
-   <div style="font-size:12px;color:var(--text-3);margin-top:8px">Mail phải là tài khoản Google (Google Workspace hoặc Gmail). Admin xem được mọi kênh và vào được tab này. Danh mục sản phẩm dùng chung cho mọi người.</div></div>
+   <div style="font-size:12px;color:var(--text-3);margin-top:8px">Mail phải là tài khoản Google (Google Workspace hoặc Gmail). Admin xem được mọi kênh và vào được tab này. Danh mục sản phẩm dùng chung cho mọi người. Analytics = tab By Brand, By Product, CRM Brand, chỉ có số của các kênh được tick.</div></div>
   <div class="table-wrap" style="padding:0;overflow:auto"><div class="tscroll"><table><thead><tr><th>Mail</th>${CH.map(c=>`<th style="text-align:center">${lab(c)}</th>`).join('')}<th style="text-align:center">Admin</th><th></th></tr></thead>
    <tbody>${rows.map(r=>`<tr><td>${esc(r.e)}${r.e===EZ.name()?' <span class="tag">bạn</span>':''}</td>${CH.map(c=>cb(r.e,c,r.admin||(r.channels||[]).includes(c))).join('')}${cb(r.e,'admin',r.admin)}
      <td style="white-space:nowrap">${r.e===EZ.name()?'':`<a href="#" data-del="${esc(r.e)}" style="color:#B91C1C">Xoá</a>`}</td></tr>`).join('')||'<tr><td colspan="99">Chưa có ai</td></tr>'}</tbody></table></div></div>

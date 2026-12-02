@@ -45,10 +45,10 @@ const ready=new Promise(res=>{let done=false;
       if(!me||!me.exists)return show('Mail '+mail(u)+' chưa được cấp quyền. Nhờ admin thêm vào tab Users.');
       const d=me.data(),chans=d.admin?Object.keys(M.labels):[...new Set([...(d.channels||[]),'common'])];
       const k={};await Promise.all(chans.map(c=>db.collection('keys').doc(c).get().then(s=>{if(s.exists&&s.data().k)k[c]=s.data().k}).catch(()=>{})));
-      A={n:mail(u),admin:!!d.admin,k};done=true;box.remove();res(A)}
+      A={n:mail(u),admin:!!d.admin,k,ch:d.channels||[]};done=true;box.remove();res(A)}
     catch(e){show(null,'Không tải được quyền: '+(e.code||e.message))}})});
 
 window.EZ={ready,NoKey,text,meta:()=>metaP,db,
-  has:ch=>!!(A&&A.k[ch]),name:()=>A&&A.n,isAdmin:()=>!!(A&&A.admin),
+  has:ch=>!!(A&&A.k[ch]),perm:p=>!!(A&&(A.admin||A.ch.includes(p))),name:()=>A&&A.n,isAdmin:()=>!!(A&&A.admin),
   logout(){auth.signOut().then(()=>{location.hash='';location.reload()})}};
 })();
