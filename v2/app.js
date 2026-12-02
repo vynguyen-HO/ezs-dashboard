@@ -68,10 +68,20 @@ const LOAD={
     const affS={live:[],video:[]},srcMin={};for(const r of afs){const sid=shId(r.acc);if(!srcMin[sid]||r.date<srcMin[sid])srcMin[sid]=r.date;if(!affS[r.src])continue;
       affS[r.src].push({d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid,b:r.brand||'Khác',k:bk(r.brand||'Khác'),nmv:+r.aff_gmv||0,pl:+r.aff_gmv_placed||0,o:+r.aff_orders||0})}
     return {rows,aff:affR,affS,srcMin,gaps,items:I,max:mx}},
-  tt:async()=>{const [ls,vd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[])]);
+  tt:async()=>{const [ls,vd,cd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[]),csv('tiktok/data/creator_daily.csv').catch(()=>[])]);
     const live=ls.map(r=>({d:r.date,ch:r.channel,cr:r.creator,ti:r.title,g:+r.gmv||0,o:+r.sku_orders||0,c:+r.customers||0,v:+r.viewers||0,du:+r.duration_min||0}));
-    const video=vd.map(r=>({d:r.date,ch:r.channel,cr:r.creator,g:+r.gmv||0}));
-    return {live,video,max:[...live,...video].reduce((a,r)=>r.d>a?r.d:a,'')}},
+    const vid=vd.map(r=>({d:r.date,ch:r.channel,cr:r.creator,g:+r.gmv||0}));
+    /* GMV theo ngày đúng như Partner Center (Creator Analytics: LIVE-attributed, video-attributed, Creator-attributed GMV) có trong
+       creator_daily.csv từ cdMin tới cdMax (Partner Center giữ ~1 năm); ngoài khoảng đó (cũ hơn, hoặc số creator chưa công bố)
+       dùng tổng các phiên live và video_daily.
+       live = phiên live (số phiên, đơn, viewers); gl / video / oth = GMV live, video và GMV khác (ngoài live / video) theo creator / ngày. */
+    const cdMax=cd.reduce((a,r)=>r.date>a?r.date:a,''),cdMin=cd.reduce((a,r)=>!a||r.date<a?r.date:a,''),out=d=>!cdMax||d<cdMin||d>cdMax;
+    const gl=[],video=[],oth=[];
+    for(const r of cd){const g=+r.gmv||0,l=+r.live_gmv||0,v=+r.video_gmv||0,b={d:r.date,ch:r.channel,cr:r.creator};
+      if(l)gl.push({...b,g:l});if(v)video.push({...b,g:v});if(g-l-v)oth.push({...b,g:g-l-v})}
+    for(const r of live)if(out(r.d))gl.push({d:r.d,ch:r.ch,cr:r.cr,g:r.g});
+    for(const r of vid)if(out(r.d))video.push(r);
+    return {live,gl,video,oth,cdMin,cdMax,max:[...live,...vid].reduce((a,r)=>r.d>a?r.d:a,'')}},
   web:async()=>{const [dl,sk,it,bc]=await Promise.all([csv('website/data/web_daily.csv'),csv('website/data/web_sku_daily.csv'),csv('website/data/web_items.csv').catch(()=>[]),csv('website/data/brand_cancel_avg.csv').catch(()=>[])]);
     /* cancel trung bình theo brand của Scom (sheet FB.JT, 1 − NMV / HRV GMV, T1–T8/2026); bỏ tiền tố "TOTAL " để khớp tên brand */
     const canc={};let cg=0,cn=0;bc.forEach(r=>{const g=+r.hrv_gmv||0,n=+r.nmv||0;cg+=g;cn+=n;if(g)canc[bk(String(r.brand).replace(/^TOTAL\s+/i,''))]=1-n/g});const cancAvg=cg?1-cn/cg:null;
@@ -145,9 +155,11 @@ function ttTot(f,t,acc='all',fmt='all',ids=null){const s={gl:0,gv:0,o:0,c:0,v:0,
   if(pfOn()){if(!D.ttp)return (s.g=0,s);let g=0;for(const r of D.ttp.rows)if(inR(r,f,t)&&accOk(r,acc)&&crOk(r,ids)&&brOk(r)){g+=r.g;s.gl+=r.gl;s.gv+=r.gv;s.o+=r.o}
     s.g=fmt==='live'?s.gl:fmt==='video'?s.gv:g;s.n=null;s.aov=div(g,s.o);s.br=1;return s}
   if(!D.tt)return s;
-  if(fmt!=='video')for(const r of D.tt.live)if(inR(r,f,t)&&accOk(r,acc)&&crOk(r,ids)){s.gl+=r.g;s.o+=r.o;s.c+=r.c;s.v+=r.v;s.n++;s.du+=r.du}
-  if(fmt!=='live')for(const r of D.tt.video)if(inR(r,f,t)&&accOk(r,acc)&&crOk(r,ids))s.gv+=r.g;
-  s.g=s.gl+s.gv;s.aov=div(s.gl,s.o);s.gph=div(s.gl,s.du/60);return s}
+  s.gx=0;const ok=r=>inR(r,f,t)&&accOk(r,acc)&&crOk(r,ids);
+  if(fmt!=='video'){for(const r of D.tt.live)if(ok(r)){s.o+=r.o;s.c+=r.c;s.v+=r.v;s.n++;s.du+=r.du}for(const r of D.tt.gl)if(ok(r))s.gl+=r.g}
+  if(fmt!=='live')for(const r of D.tt.video)if(ok(r))s.gv+=r.g;
+  if(fmt==='all')for(const r of D.tt.oth)if(ok(r))s.gx+=r.g;
+  s.g=s.gl+s.gv+s.gx;s.aov=div(s.gl,s.o);s.gph=div(s.gl,s.du/60);return s}
 const OBJ_N={OUTCOME_SALES:'Sales',OUTCOME_ENGAGEMENT:'Engagement',OUTCOME_AWARENESS:'Awareness',OUTCOME_TRAFFIC:'Traffic',OUTCOME_LEADS:'Leads',OUTCOME_APP_PROMOTION:'App promotion',GMV_MAX:'GMV Max',PRODUCT_SALES:'Product sales',LIVE_ADS:'Live Ads',VIDEO_VIEWS:'Video views',WEB_CONVERSIONS:'Web conversions',ENGAGEMENT:'Engagement',REACH:'Reach',TRAFFIC:'Traffic'};
 const objN=o=>OBJ_N[o]||o;
 const stOk=r=>S.mdSt==='all'||r.st===S.mdSt;
@@ -208,7 +220,7 @@ document.addEventListener('click',()=>{if(S.brOpen||S.pop){S.brOpen=false;S.pop=
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.brOpen||S.pop)){S.brOpen=false;S.pop='';render()}});
 
 /* TikTok: ID kênh = creator, theo GMV (live + video): [[handle,'HO'|'MCN']] */
-let TTI=null;function ttIds(){if(TTI)return TTI;const M=new Map();for(const r of [...D.tt.live,...D.tt.video]){const o=M.get(r.cr)||{c:r.ch,g:0};o.g+=r.g;M.set(r.cr,o)}
+let TTI=null;function ttIds(){if(TTI)return TTI;const M=new Map();for(const r of [...D.tt.gl,...D.tt.video]){const o=M.get(r.cr)||{c:r.ch,g:0};o.g+=r.g;M.set(r.cr,o)}
   return TTI=[...M].filter(([i])=>i).sort((a,b)=>(a[1].c==='HO'?0:1)-(b[1].c==='HO'?0:1)||b[1].g-a[1].g).map(([i,o])=>[i,o.c])}
 /* dropdown chọn nhiều (ID kênh): key = tên state (Set) trong S; opts [[value,label]] */
 function multiPick(key,label,opts,allLabel='Tất cả ID'){const set=S[key],n=[...set].filter(v=>opts.some(o=>o[0]===v)).length,open=S.pop===key,q=bkey(S.mpQ[key]||'');
@@ -292,18 +304,18 @@ function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   h+=`<section class="module">${modHead('Commercial','pink','',`GMV · ${per}${pfOn()?' · '+esc(fLabel()):''}`)}`;
   if(pfOn())h+=`<div class="warnbox">Đang lọc <b>${esc(fLabel())}</b>: Shopee = GMV Seller theo SKU, TikTok = GMV sản phẩm (có từ ${D.ttp?fdy(D.ttp.min):'–'}), Website = GMV sản phẩm.${catOn()?' Category: Shopee theo category Shopee; TikTok và Website ước tính theo sản phẩm Shopee cùng brand, tên gần nhất; Affiliate NMV để trống.':''}</div>`;
   if(!ready('sh','tt'))h+=waitBox('sh','tt');
-  else{const src=[['Shopee',sh.g,C.shopee,`Live ${money(sh.gl)} · Video ${money(sh.gv)}`],['TikTok',tt.g,C.tiktok,`Live ${money(tt.gl)} · Video ${money(tt.gv)}`],['Website',wb.g,C.web,hasWeb?`${int(wb.o)} đơn · AOV ${money(wb.aov)}`:'']];
+  else{const src=[['Shopee',sh.g,C.shopee,`Live ${money(sh.gl)} · Video ${money(sh.gv)}`],['TikTok',tt.g,C.tiktok,`Live ${money(tt.gl)} · Video ${money(tt.gv)}${tt.gx?' · Khác '+money(tt.gx):''}`],['Website',wb.g,C.web,hasWeb?`${int(wb.o)} đơn · AOV ${money(wb.aov)}`:'']];
     h+=`<div class="hero-gmv segc"><div><div class="hero-label">GMV tổng</div><div class="segc-top"><span class="hero-value">${money(tot)}</span>${delta(totD)}</div>${hasWeb&&!wbCov?`<div class="kpi-sub">So sánh kỳ trước chỉ tính Shopee + TikTok (website có số từ ${fd(D.web.min)})</div>`:''}
       <div class="segc-row">${src.map(([l,v,c,d])=>`<div class="segc-it" style="flex:${Math.max(v||0,tot*0.2)}"><i style="background:${c}" title="${l}: ${money(v)}"></i><div class="segc-l"><b>${l} ${money(v)}</b> · ${pct(div(v,tot))}</div>${d?`<div class="kpi-sub">${d}</div>`:''}</div>`).join('')}</div></div></div>`;
     h+=`<div class="ch-row">${[
       chCard({cls:'shopee',icon:ICON.shopee,name:'Shopee',go:'shopee',max:D.sh.max,val:money(sh.g),delta:delta(chg(sh.g,shp.g)),share:div(sh.g,tot),
         lines:[sub('Live',money(sh.gl)),sub('Video',money(sh.gv)),sub('HO / MCN',`${money(shTot(f,t,'HO').g)} / ${money(shTot(f,t,'MCN').g)}`),sub('Affiliate NMV',money(sh.nmv),'huỷ '+pct(sh.cancel))]}),
       chCard({cls:'tiktok',icon:ICON.tiktok,name:'TikTok',go:'tiktok',max:D.tt.max,val:money(tt.g),delta:delta(chg(tt.g,ttp.g)),share:div(tt.g,tot),
-        lines:[sub('Live',money(tt.gl)),sub('Video',money(tt.gv)),sub('HO / MCN',`${money(ttTot(f,t,'HO').g)} / ${money(ttTot(f,t,'MCN').g)}`),(tt.br?sub('Đơn',int(tt.o),'AOV '+money(tt.aov)):sub('Phiên live',int(tt.n),'AOV '+money(tt.aov)))]}),
+        lines:[sub('Live',money(tt.gl)),sub('Video',money(tt.gv)),...(tt.gx?[sub('Khác (ngoài live / video)',money(tt.gx))]:[]),sub('HO / MCN',`${money(ttTot(f,t,'HO').g)} / ${money(ttTot(f,t,'MCN').g)}`),(tt.br?sub('Đơn',int(tt.o),'AOV '+money(tt.aov)):sub('Phiên live',int(tt.n),'AOV '+money(tt.aov)))]}),
       hasWeb?chCard({cls:'web',icon:ICON.web,name:'Hannaholala.com',go:'web',max:D.web.max,val:money(wb.g),delta:wbCov?delta(chg(wb.g,wbp.g)):`<div class="kpi-delta flat">Có số từ ${fd(D.web.min)}</div>`,share:div(wb.g,tot),
         lines:[sub('Đơn',int(wb.o),'AOV '+money(wb.aov)),sub('Nguồn','Báo cáo Haravan','mọi kênh, đã bỏ đơn huỷ')]})
         :chCard({cls:'web',icon:ICON.web,name:'Hannaholala.com',na:ST.web==='err'?'Không tải được dữ liệu website.':'Đang tải…'})].join('')}</div>`;
-    const X=chartDays(f,t);const a=series(D.sh.rows,X[0],X[X.length-1],r=>r.gl+r.gv,brOk),b=pfOn()?(D.ttp?series(D.ttp.rows,X[0],X[X.length-1],r=>r.g,brOk):{}):series([...D.tt.live,...D.tt.video],X[0],X[X.length-1],r=>r.g),w=hasWeb?(pfOn()?series(D.web.sku,X[0],X[X.length-1],r=>r.g,r=>r.ch==='web'&&brOk(r)):series(D.web.rows,X[0],X[X.length-1],r=>r.g,r=>r.ch==='web')):{};
+    const X=chartDays(f,t);const a=series(D.sh.rows,X[0],X[X.length-1],r=>r.gl+r.gv,brOk),b=pfOn()?(D.ttp?series(D.ttp.rows,X[0],X[X.length-1],r=>r.g,brOk):{}):series([...D.tt.gl,...D.tt.video,...D.tt.oth],X[0],X[X.length-1],r=>r.g),w=hasWeb?(pfOn()?series(D.web.sku,X[0],X[X.length-1],r=>r.g,r=>r.ch==='web'&&brOk(r)):series(D.web.rows,X[0],X[X.length-1],r=>r.g,r=>r.ch==='web')):{};
     h+=`<div class="chart-grid">${chartCard('ov-daily','GMV theo ngày',`Shopee + TikTok + Website · ${fd(X[0])} – ${fd(X[X.length-1])}`,true)}${ready('ttp')?pfOn()?chartCard('ov-brand','Top 10 sản phẩm',`${esc(fLabel())} · Shopee + TikTok + Website`,true):chartCard('ov-brand','Top 10 Brand',`Shopee + TikTok + Website${D.ttp.min>f?' · TikTok brand có từ '+fd(D.ttp.min):''}`,true):waitBox('ttp')}</div>`;
     plot('ov-daily',barCfg(X.map(fd),[{label:'Shopee',data:X.map(d=>a[d]||0),backgroundColor:C.shopee,borderRadius:3},{label:'TikTok',data:X.map(d=>b[d]||0),backgroundColor:C.tiktok,borderRadius:3},{label:'Website',data:X.map(d=>w[d]||0),backgroundColor:C.web,borderRadius:3}]));
     if(ready('ttp')&&pfOn()){const top=prodList(f,t).sort((x,y)=>y.g-x.g).slice(0,10);const cut=n=>n.length>38?n.slice(0,36)+'…':n;
@@ -376,11 +388,13 @@ function vTiktok(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);const [pp,pc]=fr
   const a=S.ttAcc,fm=S.ttFmt,ids=S.ttIds,s=ttTot(f,t,a,fm,ids),p=ttTot(pf,pt,a,fm,ids),aOk=r=>accOk(r,a)&&crOk(r,ids);
   h+=`<div class="kpi-grid">${[kpi('GMV',money(s.g),'tiktok',delta(chg(s.g,p.g)),'GMV creator mang lại'),kpi('GMV Live',money(s.gl),'pink',delta(chg(s.gl,p.gl))),kpi('GMV Video',money(s.gv),'gold',delta(chg(s.gv,p.gv))),
     kpi('Phiên live',int(s.n),'web',delta(chg(s.n,p.n)),`GMV/giờ live ${money(s.gph)}`),kpi('Đơn SKU',int(s.o),'green',delta(chg(s.o,p.o)),`AOV ${money(s.aov)}`),kpi('Viewers',kf(s.v),'purple',delta(chg(s.v,p.v)),`${int(s.c)} khách mua`)].join('')}</div>`;
-  const X=chartDays(f,t),flt=aOk;const L=series(D.tt.live,X[0],X[X.length-1],r=>r.g,flt),Vv=series(D.tt.video,X[0],X[X.length-1],r=>r.g,flt);
-  const ds=[];if(fm!=='video')ds.push({label:'Live',data:X.map(d=>L[d]||0),backgroundColor:C.tiktok,borderRadius:3});if(fm!=='live')ds.push({label:'Video',data:X.map(d=>Vv[d]||0),backgroundColor:C.tiktok2,borderRadius:3});
-  const rows=[...(fm!=='video'?D.tt.live:[]),...(fm!=='live'?D.tt.video:[])].filter(r=>inR(r,f,t)&&aOk(r));
-  const prevC={};[...(fm!=='video'?D.tt.live:[]),...(fm!=='live'?D.tt.video:[])].forEach(r=>{if(inR(r,pf,pt)&&aOk(r))prevC[r.cr]=(prevC[r.cr]||0)+r.g});
-  const CR=groupSum(rows.map(r=>({cr:r.cr,ch:r.ch,g:r.g,gl:r.ti!=null?r.g:0,gv:r.ti==null?r.g:0,o:r.o||0,n:r.ti!=null?1:0,v:r.v||0})),'cr',['g','gl','gv','o','n','v']).filter(o=>o.g)
+  const X=chartDays(f,t),flt=aOk;const L=series(D.tt.gl,X[0],X[X.length-1],r=>r.g,flt),Vv=series(D.tt.video,X[0],X[X.length-1],r=>r.g,flt),Ox=series(D.tt.oth,X[0],X[X.length-1],r=>r.g,flt);
+  const ds=[];if(fm!=='video')ds.push({label:'Live',data:X.map(d=>L[d]||0),backgroundColor:C.tiktok,borderRadius:3});if(fm!=='live')ds.push({label:'Video',data:X.map(d=>Vv[d]||0),backgroundColor:C.tiktok2,borderRadius:3});if(fm==='all'&&X.some(d=>Ox[d]))ds.push({label:'Khác',data:X.map(d=>Ox[d]||0),backgroundColor:'#9CA3AF',borderRadius:3});
+  const gsrc=[...(fm!=='video'?D.tt.gl.map(r=>({...r,k:'gl'})):[]),...(fm!=='live'?D.tt.video.map(r=>({...r,k:'gv'})):[]),...(fm==='all'?D.tt.oth.map(r=>({...r,k:'gx'})):[])];
+  const rows=gsrc.filter(r=>inR(r,f,t)&&aOk(r));
+  const prevC={};gsrc.forEach(r=>{if(inR(r,pf,pt)&&aOk(r))prevC[r.cr]=(prevC[r.cr]||0)+r.g});
+  const ses=fm!=='video'?D.tt.live.filter(r=>inR(r,f,t)&&aOk(r)):[];
+  const CR=groupSum([...rows.map(r=>({cr:r.cr,ch:r.ch,g:r.g,gl:r.k==='gl'?r.g:0,gv:r.k==='gv'?r.g:0,o:0,n:0,v:0})),...ses.map(r=>({cr:r.cr,ch:r.ch,g:0,gl:0,gv:0,o:r.o||0,n:1,v:r.v||0}))],'cr',['g','gl','gv','o','n','v']).filter(o=>o.g)
     .map(o=>({...o,name:'@'+o.k,ch:(rows.find(r=>r.cr===o.k)||{}).ch,aov:div(o.gl,o.o),dl:chg(o.g,prevC[o.k])}));
   const top=[...CR].sort((x,y)=>y.g-x.g).slice(0,10);
   h+=`<div class="chart-grid wide">${chartCard('tt-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('tt-cr','Top 10 creator','GMV trong kỳ')}</div>`;
@@ -390,7 +404,7 @@ function vTiktok(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);const [pp,pc]=fr
     CR.map(o=>({...o,share:o.g})),{limit:30,def:{k:'g',asc:false},total:{g:s.g,gl:s.gl,gv:s.gv,n:s.n,o:s.o,aov:s.aov}});
   if(fm!=='video'){const SS=D.tt.live.filter(r=>inR(r,f,t)&&aOk(r)).map(r=>({...r,name:r.ti||'(không tên)',crn:'@'+r.cr,aov:div(r.g,r.o),gph:div(r.g,r.du/60)}));
     h+=table('tt-ses','Top phiên live',`${SS.length} phiên`,[{k:'name',l:'Phiên'},{k:'d',l:'Ngày',f:fd},{k:'crn',l:'Creator'},{k:'g',l:'GMV',f:money,r:1},{k:'o',l:'Đơn',f:int,r:1},{k:'aov',l:'AOV',f:money,r:1},{k:'v',l:'Viewers',f:kf,r:1},{k:'du',l:'Phút',f:int,r:1},{k:'gph',l:'GMV/giờ',f:money,r:1}],SS,{limit:20,def:{k:'g',asc:false}})}
-  return h+`<div class="info">GMV = GMV do creator mang lại (đơn đã đặt), Partner Center Olala MCN. Live theo ngày bắt đầu phiên; Video theo ngày (có từ ${D.tt.video.length?fdy(D.tt.video.reduce((a,r)=>!a||r.d<a?r.d:a,'')):'–'}). So với ${fd(pf)} – ${fd(pt)}.</div>`}
+  return h+`<div class="info">GMV = Creator-attributed GMV (đơn đã đặt), Partner Center Olala MCN, gồm Live, Video và Khác (thẻ sản phẩm, showcase…)${D.tt.cdMax?', theo Creator Analytics '+fdy(D.tt.cdMin)+' – '+fd(D.tt.cdMax)+', ngoài khoảng đó tính từ các phiên live và video':''}. Bảng phiên live: GMV từng phiên theo ngày bắt đầu phiên; Video theo ngày (có từ ${D.tt.video.length?fdy(D.tt.video.reduce((a,r)=>!a||r.d<a?r.d:a,'')):'–'}). So với ${fd(pf)} – ${fd(pt)}.</div>`}
 
 function vTiktokBrand(f,t,pf,pt){if(!ready('ttp'))return waitBox('ttp');const a=S.ttAcc,fm=S.ttFmt,ids=S.ttIds,s=ttTot(f,t,a,fm,ids),p=ttTot(pf,pt,a,fm,ids),bn=esc(fLabel());
   let h=`<div class="warnbox">Lọc <b>${bn}</b>: số lấy từ GMV theo sản phẩm (có từ ${fdy(D.ttp.min)}). Live / Video = GMV trực tiếp trong live / video; phiên live và viewers không chia được theo brand.</div>`;

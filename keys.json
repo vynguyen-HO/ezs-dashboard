@@ -22,6 +22,7 @@
   "tiktok/data/product_daily.csv": "tiktok",
   "tiktok/data/products.csv": "tiktok",
   "tiktok/data/shop_nmv_monthly.csv": "tiktok",
+  "tiktok/data/creator_daily.csv": "tiktok",
   "website/data/web_daily.csv": "website",
   "website/data/web_sku_daily.csv": "website",
   "website/data/web_items.csv": "website",
