@@ -123,7 +123,7 @@ const S={view:'overview',p:'mtd',f:null,t:null,showDates:false,
   shAcc:'all',shIds:new Set(),shFmt:'all',ttAcc:'all',ttIds:new Set(),ttFmt:'all',c1:'',c2:'',c3:'',pop:'',mpQ:{},brPf:'all',brPfS:new Set(),brIds:new Set(),brSelS:new Set(),brMetS:new Set(),finAcc:'all',finSt:'all',finKind:'all',mdCh:'all',mdSt:'all',mdObj:new Set(),brPfs:new Set(['sh','tt','wb']),brAcc:'all',pdPf:'all',pdQ:'',wbCh:'web',brands:new Set(),brQ:'',brOpen:false,crmPf:new Set(),crmTier:'all',crmSt:'',crmSel:'',crmCL:'1',crmX:'hp',crmY:'rel',crmR:'gC',crmN:'60',sort:{}};
 /* MTD / YTD / tháng trước theo ngày hôm nay (giờ VN), số tới hôm qua; ngày 1 của tháng: MTD = đúng ngày 1 */
 const M0=today.slice(0,8)+'01',Y0=today.slice(0,4)+'-01-01',LME=addD(M0,-1);
-function preset(p){const e=YD;if(p==='d')return [e,e];if(p==='7')return [addD(e,-6),e];if(p==='30')return [addD(e,-29),e];
+function preset(p){const e=YD;if(p==='t')return [today,today];if(p==='d')return [e,e];if(p==='7')return [addD(e,-6),e];if(p==='30')return [addD(e,-29),e];
   if(p==='mtd')return [M0,e<M0?M0:e];if(p==='ytd')return [Y0,e<Y0?Y0:e];if(p==='lm')return [LME.slice(0,8)+'01',LME];return [S.f,S.t]}
 const prevRange=(f,t)=>{const n=Math.round((dt(t)-dt(f))/864e5)+1;return [addD(f,-n),addD(f,-1)]};
 const days=(f,t)=>{const a=[];for(let d=f;d<=t;d=addD(d,1))a.push(d);return a};
@@ -936,7 +936,7 @@ function render(){NEED[S.view].forEach(load);
   const upd=[['Shopee',D.sh],['TikTok',D.tt],['Website',D.web],['Media',D.md]].filter(x=>x[1]).map(([n,d])=>`${n} ${fd(capT(d.max))}`).join(' · ');
   {const m=$('#mTitle');if(m)m.textContent=TITLES[S.view]}
   $('#topbar').innerHTML=`<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap"><span class="topbar-title">${TITLES[S.view]}</span><span class="topbar-sub">${S.f===S.t?fd(S.f):fd(S.f)+' – '+fd(S.t)}${upd?' · số tới: '+upd:''}</span></div>
-   <div class="time-btns">${[['d','Hôm qua '+fd(YD)],['mtd','MTD T'+(+today.slice(5,7))],['ytd','YTD '+today.slice(0,4)],['7','7 ngày'],['30','30 ngày'],['lm','Tháng '+(+lm.slice(5,7))],['c','📅 Tuỳ chọn']].map(([k,l])=>`<button class="tbtn ${S.p===k||(k==='c'&&S.p==='')?'active':''}" data-p="${k}">${l}</button>`).join('')}
+   <div class="time-btns">${[...(S.view==='media'?[['t','Hôm nay '+fd(today)]]:[]),['d','Hôm qua '+fd(YD)],['mtd','MTD T'+(+today.slice(5,7))],['ytd','YTD '+today.slice(0,4)],['7','7 ngày'],['30','30 ngày'],['lm','Tháng '+(+lm.slice(5,7))],['c','📅 Tuỳ chọn']].map(([k,l])=>`<button class="tbtn ${S.p===k||(k==='c'&&S.p==='')?'active':''}" data-p="${k}">${l}</button>`).join('')}
    ${BRAND_VIEWS.includes(S.view)?brandPicker()+catPicker():''}
    ${S.p===''||S.showDates?`<span class="dates"><input type="date" id="from" value="${S.f}"> – <input type="date" id="to" value="${S.t}"></span>`:''}</div>`;
   $('#content').innerHTML=VIEWS[S.view]();if(S.view==='deal'){loadWatch();loadDeal()}if(S.view==='users')loadUsers();
@@ -957,7 +957,7 @@ function render(){NEED[S.view].forEach(load);
 function menu(open){document.body.classList.toggle('menu-open',open);const b=$('#menuBtn');if(b)b.setAttribute('aria-expanded',open?'true':'false')}
 document.addEventListener('click',e=>{if(e.target.closest('#menuBtn'))menu(!document.body.classList.contains('menu-open'));else if(e.target.closest('#scrim')||e.target.closest('.sidebar .nav-item'))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
-function route(){const v=location.hash.slice(1);S.view=VIEWS[v]&&canSee(v)?v:(Object.keys(VCH).find(canSee)||(EZ.isAdmin()?'users':'overview'));render();window.scrollTo({top:0})}
+function route(){const v=location.hash.slice(1);S.view=VIEWS[v]&&canSee(v)?v:(Object.keys(VCH).find(canSee)||(EZ.isAdmin()?'users':'overview'));if(S.p==='t'&&S.view!=='media'){S.p='d';[S.f,S.t]=preset(S.p)}render();window.scrollTo({top:0})}
 [S.f,S.t]=preset(S.p);
 EZ.ready.then(()=>{
   {const f=$('.sidebar-foot');if(f){f.innerHTML='';f.append('Đăng nhập: ',Object.assign(document.createElement('b'),{textContent:EZ.name()||''}),' · ',Object.assign(document.createElement('a'),{href:'#',textContent:'Đăng xuất',onclick:e=>{e.preventDefault();EZ.logout()}}))}}
