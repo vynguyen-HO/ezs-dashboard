@@ -57,12 +57,15 @@ const LOAD={
       const b=it.brand||'Chưa xác định';rows.push({pf:'sh',d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),gl,gv,o,lp:+r.lp||0,b,k:bk(b),id:r.item_id});if(r.date>mx)mx=r.date}
     /* Creator Center chỉ trả tối đa 1.000 sản phẩm / ngày: phần GMV live còn thiếu so với tổng chính thức (live_overview_daily)
        thành một dòng "Chưa phân bổ brand" để tổng GMV đủ; brand của phần này không biết được */
-    const UNB='Chưa phân bổ brand',sum={};for(const r of rows)sum[r.d+'|'+r.sid]=(sum[r.d+'|'+r.sid]||0)+r.gl;const gaps=[];
+    const UNB='Chưa phân bổ brand',sum={},sumO={};for(const r of rows){sum[r.d+'|'+r.sid]=(sum[r.d+'|'+r.sid]||0)+r.gl;sumO[r.d+'|'+r.sid]=(sumO[r.d+'|'+r.sid]||0)+r.o}const gaps=[];
     const GA={};for(const r of gal){(GA[r.date+'|'+r.acc]=GA[r.date+'|'+r.acc]||[]).push(r)}
     for(const r of ovw){const sid=shId(r.acc),ch=r.acc==='HO'?'HO':'MCN',gap=(+r.placed||0)-(sum[r.date+'|'+sid]||0);if(!(gap>Math.max(5e6,.02*(+r.placed||0))))continue;
       /* phần thiếu đã chia ước tính theo brand (live_gap_alloc: tỷ trọng GMV Affiliate của các sản phẩm không có trong danh sách) */
-      let rest=gap;for(const a of GA[r.date+'|'+r.acc]||[]){const v=Math.min(+a.gmv||0,rest);if(v<=0)continue;rest-=v;rows.push({d:r.date,ch,sid,gl:v,gv:0,o:0,lp:0,b:a.brand,k:bk(a.brand),id:'',cut:1,est:1})}
-      if(rest>1e6)rows.push({d:r.date,ch,sid,gl:rest,gv:0,o:0,lp:0,b:UNB,k:bk(UNB),id:'',cut:1});gaps.push([r.date,sid,gap,gap-rest])}
+      const n0=rows.length;let rest=gap;for(const a of GA[r.date+'|'+r.acc]||[]){const v=Math.min(+a.gmv||0,rest);if(v<=0)continue;rest-=v;rows.push({d:r.date,ch,sid,gl:v,gv:0,o:0,lp:0,b:a.brand,k:bk(a.brand),id:'',cut:1,est:1})}
+      if(rest>1e6)rows.push({d:r.date,ch,sid,gl:rest,gv:0,o:0,lp:0,b:UNB,k:bk(UNB),id:'',cut:1});
+      /* số đơn còn thiếu so với tổng chính thức (overview orders) chia theo GMV của các dòng bù */
+      const og=Math.max(0,(+r.orders||0)-(sumO[r.date+'|'+sid]||0)),add=rows.slice(n0),ag=add.reduce((x,y)=>x+y.gl,0);if(og&&ag)for(const y of add)y.o=og*y.gl/ag;
+      gaps.push([r.date,sid,gap,gap-rest])}
     const affR=aff.map(r=>({d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),b:r.brand||'Khác',k:bk(r.brand||'Khác'),nmv:+r.aff_gmv||0,pl:r.aff_gmv_placed===''||r.aff_gmv_placed==null?null:+r.aff_gmv_placed,o:+r.aff_orders||0}));
     /* Affiliate tách Live / Video (aff_src_daily, có từ 10/2026); srcMin = ngày đầu có số tách theo ID kênh */
     const affS={live:[],video:[]},srcMin={};for(const r of afs){const sid=shId(r.acc);if(!srcMin[sid]||r.date<srcMin[sid])srcMin[sid]=r.date;if(!affS[r.src])continue;
