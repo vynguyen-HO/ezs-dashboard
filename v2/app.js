@@ -372,6 +372,11 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   const idl=shIds().filter(([i,c])=>(a==='all'||c===a)&&(!ids.size||ids.has(i))),accs=idl.map(([i])=>shTot(f,t,a,fm,S.brands,new Set([i])).g);
   h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo ID kênh','GMV Seller theo ID kênh live')}</div>`;
   plot('sh-daily',barCfg(X.map(fd),ds));plot('sh-acc',donutCfg(idl.map(([i,c])=>`${i} (${c})`),accs,['#e94235','#9aa0a6','#f9ab00','#8e44ad','#00897b','#4285f4']));
+  /* PFM theo ID kênh (giống bảng Creator tab TikTok): mỗi ID live một dòng, cùng bộ lọc brand / Live-Video */
+  {const R=idl.map(([i,c])=>{const x=shTot(f,t,a,fm,S.brands,new Set([i])),xp=shTot(pf,pt,a,fm,S.brands,new Set([i]));return {name:i,ch:c,g:x.g,share:x.g,gl:x.gl,gv:x.gv,apl:x.apl||null,nmv:x.nmv,cancel:x.cancel,o:x.o,aov:x.aov,dl:chg(x.g,xp.g)}}).filter(o=>o.g||o.nmv);
+   const TI=R.reduce((x,o)=>x+o.g,0);
+   h+=table('sh-id','PFM theo ID kênh',`${R.length} ID`,[{k:'name',l:'ID kênh'},{k:'ch',l:'Acc',f:chTag},{k:'g',l:'GMV Seller',f:money,r:1},{k:'share',l:'Share',f:(v,o)=>shareCell(o.g,o,TI),r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'apl',l:'GMV Buyer',f:v=>v==null?'–':money(v),r:1},{k:'nmv',l:'NMV',f:money,r:1},{k:'cancel',l:'Tỷ lệ huỷ',f:v=>v==null?'–':pct(v),r:1},{k:'o',l:'Đơn live',f:int,r:1},{k:'aov',l:'AOV',f:money,r:1},{k:'dl',l:'Δ kỳ trước',f:v=>v==null?'–':`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${pct(v)}</span>`,r:1}],
+     R,{limit:30,def:{k:'g',asc:false},total:{g:s.g,gl:s.gl,gv:s.gv,apl:s.apl||null,nmv:s.nmv,cancel:s.cancel,o:s.o,aov:s.aov}})}
   const val=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv;
   const prevB={};for(const r of D.sh.rows)if(inR(r,pf,pt)&&shOk(r)&&brOk(r))prevB[r.b]=(prevB[r.b]||0)+val(r);
   const affB={};for(const r of affRows(fm))if(inR(r,f,t)&&shOk(r)&&brOk(r))affB[r.k]=(affB[r.k]||0)+r.nmv;
