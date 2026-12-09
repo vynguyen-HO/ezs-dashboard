@@ -375,7 +375,7 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   /* PFM theo ID kênh (giống bảng Creator tab TikTok): mỗi ID live một dòng, cùng bộ lọc brand / Live-Video */
   {const R=idl.map(([i,c])=>{const x=shTot(f,t,a,fm,S.brands,new Set([i])),xp=shTot(pf,pt,a,fm,S.brands,new Set([i]));return {name:i,ch:c,g:x.g,share:x.g,gl:x.gl,gv:x.gv,apl:x.apl||null,nmv:x.nmv,cancel:x.cancel,o:x.o,aov:x.aov,dl:chg(x.g,xp.g)}}).filter(o=>o.g||o.nmv);
    const TI=R.reduce((x,o)=>x+o.g,0);
-   h+=table('sh-id','PFM by Creator',`${R.length} ID`,[{k:'name',l:'ID kênh'},{k:'ch',l:'Acc',f:chTag},{k:'g',l:'GMV Seller',f:money,r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'aov',l:'AOV',f:money,r:1}],
+   h+=table('sh-id','PFM by Creator',`${R.length} ID`,[{k:'name',l:'ID kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV Seller',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV',f:money,r:1,w:130}],
      R,{limit:30,def:{k:'g',asc:false},total:{g:s.g,gl:s.gl,gv:s.gv,apl:s.apl||null,nmv:s.nmv,cancel:s.cancel,o:s.o,aov:s.aov}})}
   const val=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv;
   const prevB={};for(const r of D.sh.rows)if(inR(r,pf,pt)&&shOk(r)&&brOk(r))prevB[r.b]=(prevB[r.b]||0)+val(r);
@@ -410,7 +410,7 @@ function vTiktok(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);const [pp,pc]=fr
   h+=`<div class="chart-grid wide">${chartCard('tt-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('tt-cr','Top 10 creator','GMV trong kỳ')}</div>`;
   plot('tt-daily',barCfg(X.map(fd),ds));plot('tt-cr',barCfg(top.map(o=>o.name),[{label:'Live',data:top.map(o=>o.gl),backgroundColor:C.tiktok,borderRadius:3},{label:'Video',data:top.map(o=>o.gv),backgroundColor:C.tiktok2,borderRadius:3}],{horizontal:true}));
   const T=CR.reduce((x,o)=>x+o.g,0);
-  h+=table('tt-cr','PFM by Creator',`${CR.length} creator`,[{k:'name',l:'Creator'},{k:'ch',l:'Acc',f:chTag},{k:'g',l:'GMV',f:money,r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'aov',l:'AOV',f:money,r:1}],
+  h+=table('tt-cr','PFM by Creator',`${CR.length} creator`,[{k:'name',l:'Creator',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV',f:money,r:1,w:130}],
     CR.map(o=>({...o,share:o.g})),{limit:30,def:{k:'g',asc:false},total:{g:s.g,gl:s.gl,gv:s.gv,n:s.n,o:s.o,aov:s.aov}});
   if(fm!=='video'){const SS=D.tt.live.filter(r=>inR(r,f,t)&&aOk(r)).map(r=>({...r,name:r.ti||'(không tên)',crn:'@'+r.cr,aov:div(r.g,r.o),gph:div(r.g,r.du/60)}));
     h+=table('tt-ses','Top phiên live',`${SS.length} phiên`,[{k:'name',l:'Phiên'},{k:'d',l:'Ngày',f:fd},{k:'crn',l:'Creator'},{k:'g',l:'GMV',f:money,r:1},{k:'o',l:'Đơn',f:int,r:1},{k:'aov',l:'AOV',f:money,r:1},{k:'v',l:'Viewers',f:kf,r:1},{k:'du',l:'Phút',f:int,r:1},{k:'gph',l:'GMV/giờ',f:money,r:1}],SS,{limit:20,def:{k:'g',asc:false}})}
