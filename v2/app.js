@@ -372,11 +372,15 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   const idl=shIds().filter(([i,c])=>(a==='all'||c===a)&&(!ids.size||ids.has(i))),accs=idl.map(([i])=>shTot(f,t,a,fm,S.brands,new Set([i])).g);
   h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo ID kênh','GMV Seller theo ID kênh live')}</div>`;
   plot('sh-daily',barCfg(X.map(fd),ds));plot('sh-acc',donutCfg(idl.map(([i,c])=>`${i} (${c})`),accs,['#e94235','#9aa0a6','#f9ab00','#8e44ad','#00897b','#4285f4']));
-  /* PFM theo ID kênh (giống bảng Creator tab TikTok): mỗi ID live một dòng, cùng bộ lọc brand / Live-Video */
-  {const R=idl.map(([i,c])=>{const x=shTot(f,t,a,fm,S.brands,new Set([i])),xp=shTot(pf,pt,a,fm,S.brands,new Set([i]));return {name:i,ch:c,g:x.g,share:x.g,gl:x.gl,gv:x.gv,apl:x.apl||null,nmv:x.nmv,cancel:x.cancel,o:x.o,aov:x.aov,dl:chg(x.g,xp.g)}}).filter(o=>o.g||o.nmv);
-   const TI=R.reduce((x,o)=>x+o.g,0);
-   h+=table('sh-id','PFM by Creator',`${R.length} ID`,[{k:'name',l:'ID kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV Seller',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV',f:money,r:1,w:130}],
-     R,{limit:30,def:{k:'g',asc:false},total:{g:s.g,gl:s.gl,gv:s.gv,apl:s.apl||null,nmv:s.nmv,cancel:s.cancel,o:s.o,aov:s.aov}})}
+  /* PFM by Creator: GMV Buyer Affiliate (Purchase Value, mọi trạng thái) theo ID kênh; Live / Video = phần GMV Buyer đến từ live / video (aff_src_daily);
+     AOV = NMV ÷ đơn không huỷ. Theo bộ lọc Account / ID / brand, không theo Live-Video */
+  {const A={},add=(sid,k,v)=>{const o=A[sid]=A[sid]||{g:0,gl:0,gv:0,n:0,o:0};o[k]+=v};
+   if(!catOn()){for(const r of D.sh.aff)if(r.pl!=null&&inR(r,f,t)&&shOk(r)&&brOk(r)){add(r.sid,'g',r.pl);add(r.sid,'n',r.nmv);add(r.sid,'o',r.o)}
+     for(const [src,k] of [['live','gl'],['video','gv']])for(const r of D.sh.affS[src]||[])if(inR(r,f,t)&&shOk(r)&&brOk(r))add(r.sid,k,r.pl)}
+   const R=idl.map(([i,c])=>{const o=A[i]||{g:0,gl:0,gv:0,n:0,o:0};return {name:i,ch:c,g:o.g,gl:o.gl,gv:o.gv,aov:div(o.n,o.o),n:o.n,o:o.o}}).filter(o=>o.g);
+   const tt=R.reduce((x,o)=>{x.g+=o.g;x.gl+=o.gl;x.gv+=o.gv;x.n+=o.n;x.o+=o.o;return x},{g:0,gl:0,gv:0,n:0,o:0});tt.aov=div(tt.n,tt.o);
+   h+=table('sh-id','PFM by Creator',`GMV Buyer · ${R.length} ID`,[{k:'name',l:'ID kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV Buyer',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV',f:money,r:1,w:130}],
+     R,{limit:30,def:{k:'g',asc:false},total:tt})}
   const val=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv;
   const prevB={};for(const r of D.sh.rows)if(inR(r,pf,pt)&&shOk(r)&&brOk(r))prevB[r.b]=(prevB[r.b]||0)+val(r);
   const affB={};for(const r of affRows(fm))if(inR(r,f,t)&&shOk(r)&&brOk(r))affB[r.k]=(affB[r.k]||0)+r.nmv;
