@@ -340,14 +340,18 @@ function chCard(o){return `<div class="ch-card ${o.cls}" ${o.go?`data-go="${o.go
   <div class="ch-body">${o.lines.join('')}</div>`}</div>`}
 /* ===== Report daily (BOD): 3 kênh Facebook (Hannaholala.com) · TikTok · Shopee, MTD so với plan, hôm qua, YTD, trend tháng, PFM theo ngày.
    Ngày báo cáo = ngày gần nhất cả Shopee và TikTok đã có số (không theo bộ lọc thời gian). Shopee = GMV Buyer (tiền khách thực trả, ước tính);
-   Live Mega = live ngày đôi (DD: 1.1 … 12.12) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi; Live BAU = live còn lại.
+   Live Mega = live ngày đôi (DD: 1.1 … 12.12) và mọi ngày của phiên megalive nhiều ngày có chứa ngày đôi hoặc chiếm ≥ 50% GMV live tháng của ID; Live BAU = live còn lại.
    Nhóm Shopee: HO = hannahteam1, Olala = olalamedia2, MCN = các ID còn lại. Plan: shopee|tiktok|website/data/plan.csv (line "[HO] Live Mega"…). */
 function vReport(){
   let h=secHead('📋 Report daily','BOD · 3 kênh');
   if(!ready('sh','tt','web'))return h+waitBox('sh','tt','web');
   const R=[D.sh.max,D.tt.max].sort()[0],M=R.slice(0,7),f=M+'-01',Y=R.slice(0,4),dn=+R.slice(8,10),dim=new Date(Date.UTC(+Y,+R.slice(5,7),0)).getUTCDate();
   if(pfOn())h+=`<div class="warnbox">Report daily luôn tính toàn bộ, không theo bộ lọc brand / sản phẩm đang chọn.</div>`;
-  const DD=d=>d.slice(5,7)===d.slice(8,10),MG=new Set();for(const [sid,days] of D.sh.spread||[])if(days.some(DD))for(const d of days)MG.add(sid+'|'+d);
+  const DD=d=>d.slice(5,7)===d.slice(8,10),MG=new Set();
+  /* phiên megalive lớn: phiên nhiều ngày chiếm ≥ 50% GMV live tháng của ID đó (vd HO 15/01/2026) cũng là Mega dù không rơi vào ngày đôi */
+  {const LD={},LM={};for(const r of D.sh.rows){LD[r.sid+'|'+r.d]=(LD[r.sid+'|'+r.d]||0)+r.gl;const k=r.sid+'|'+r.d.slice(0,7);LM[k]=(LM[k]||0)+r.gl}
+   for(const [sid,days] of D.sh.spread||[]){const g=days.reduce((a,d)=>a+(LD[sid+'|'+d]||0),0),mo=LM[sid+'|'+days[0].slice(0,7)]||0;
+     if(days.some(DD)||(mo>0&&g>=0.5*mo))for(const d of days)MG.add(sid+'|'+d)}}
   const grp=sid=>sid==='hannahteam1'?'HO':sid==='olalamedia2'?'Olala':'MCN',isMega=(sid,d)=>DD(d)||MG.has(sid+'|'+d);
   const z=()=>({fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,tthl:0,tthv:0,ttml:0,ttmv:0,sp:0,mega:0,bau:0,vid:0,HO_m:0,HO_b:0,HO_v:0,Olala_m:0,Olala_b:0,Olala_v:0,MCN_m:0,MCN_b:0,MCN_v:0,sid:{},sl:{},sv:{}});
   const N={};const nb=k=>N[k]=N[k]||z();
