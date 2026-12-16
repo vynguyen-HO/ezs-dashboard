@@ -35,6 +35,8 @@
   "pr-mkt/data/followers.json": "prmkt",
   "pr-mkt/data/status.json": "prmkt",
   "finance/data/payments.csv": "finance",
+  "finance/data/pnl_config.json": "finance",
+  "finance/data/pnl_costs.csv": "finance",
   "deal/watch/status.json": "deal",
   "deal/watch/warnings.json": "deal",
   "deal/index.html": "deal",
