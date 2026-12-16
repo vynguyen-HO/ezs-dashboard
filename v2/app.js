@@ -340,22 +340,26 @@ function chCard(o){return `<div class="ch-card ${o.cls}" ${o.go?`data-go="${o.go
   <div class="ch-body">${o.lines.join('')}</div>`}</div>`}
 /* ===== Report daily (BOD): 3 kênh Facebook (Hannaholala.com) · TikTok · Shopee, MTD so với plan, hôm qua, YTD, trend tháng, PFM theo ngày.
    Ngày báo cáo = ngày gần nhất cả Shopee và TikTok đã có số (không theo bộ lọc thời gian). Shopee = GMV Buyer (tiền khách thực trả, ước tính);
-   Live Mega = các phiên live kéo dài nhiều ngày (megalive), Live BAU = live còn lại. Plan: shopee|tiktok|website/data/plan.csv. */
+   Live Mega = live ngày đôi (DD: 1.1 … 12.12) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi; Live BAU = live còn lại.
+   Nhóm Shopee: HO = hannahteam1, Olala = olalamedia2, MCN = các ID còn lại. Plan: shopee|tiktok|website/data/plan.csv (line "[HO] Live Mega"…). */
 function vReport(){
   let h=secHead('📋 Report daily','BOD · 3 kênh');
   if(!ready('sh','tt','web'))return h+waitBox('sh','tt','web');
   const R=[D.sh.max,D.tt.max].sort()[0],M=R.slice(0,7),f=M+'-01',Y=R.slice(0,4),dn=+R.slice(8,10),dim=new Date(Date.UTC(+Y,+R.slice(5,7),0)).getUTCDate();
   if(pfOn())h+=`<div class="warnbox">Report daily luôn tính toàn bộ, không theo bộ lọc brand / sản phẩm đang chọn.</div>`;
-  const MG=new Set();for(const [sid,days] of D.sh.spread||[])for(const d of days)MG.add(sid+'|'+d);
-  const N={};const nb=k=>N[k]=N[k]||{fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,sp:0,mega:0,bau:0,vid:0,sid:{}};
+  const DD=d=>d.slice(5,7)===d.slice(8,10),MG=new Set();for(const [sid,days] of D.sh.spread||[])if(days.some(DD))for(const d of days)MG.add(sid+'|'+d);
+  const grp=sid=>sid==='hannahteam1'?'HO':sid==='olalamedia2'?'Olala':'MCN',isMega=(sid,d)=>DD(d)||MG.has(sid+'|'+d);
+  const z=()=>({fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,tthl:0,tthv:0,ttml:0,ttmv:0,sp:0,mega:0,bau:0,vid:0,HO_m:0,HO_b:0,HO_v:0,Olala_m:0,Olala_b:0,Olala_v:0,MCN_m:0,MCN_b:0,MCN_v:0,sid:{}});
+  const N={};const nb=k=>N[k]=N[k]||z();
   /* gom theo ngày một lần cho cả năm */
   for(const r of D.web.rows)if(r.ch==='web'&&r.d>=Y&&r.d<=R)nb(r.d).fb+=r.g;
-  for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=Y&&r.d<=R){const o=nb(r.d);o.tt+=r.g;if(key)o[key]+=r.g;o[r.ch==='HO'?'tth':'ttm']+=r.g}
-  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv;o.sp+=g;o.vid+=r.gv;if(MG.has(r.sid+'|'+r.d))o.mega+=r.gl;else o.bau+=r.gl;o.sid[r.sid]=(o.sid[r.sid]||0)+g}
-  const sum=(a,b)=>{const s={fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,sp:0,mega:0,bau:0,vid:0,sid:{}};for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(k!=='sid')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
+  for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=Y&&r.d<=R){const o=nb(r.d),a=r.ch==='HO'?'tth':'ttm';o.tt+=r.g;if(key){o[key]+=r.g;o[a+(key==='ttl'?'l':'v')]+=r.g}o[a]+=r.g}
+  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv,G=grp(r.sid),mg=isMega(r.sid,r.d);o.sp+=g;o.vid+=r.gv;o[G+'_v']+=r.gv;if(mg){o.mega+=r.gl;o[G+'_m']+=r.gl}else{o.bau+=r.gl;o[G+'_b']+=r.gl}o.sid[r.sid]=(o.sid[r.sid]||0)+g}
+  const sum=(a,b)=>{const s=z();for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(k!=='sid')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
   const m=sum(f,R),y=sum(R,R),ytd=sum(Y+'-01-01',R);
-  const P=(D.sh.plan||{})[M]||{},pT=((D.tt.plan||{})[M]||{})['Tổng'],pF=((D.web.plan||{})[M]||{})['Tổng'];
-  const pS=['Live Mega','Live BAU','Video'].some(k=>P[k]!=null)?(P['Live Mega']||0)+(P['Live BAU']||0)+(P['Video']||0):null,pAll=[pF,pT,pS].every(x=>x!=null)?pF+pT+pS:null;
+  const P=(D.sh.plan||{})[M]||{},PT=(D.tt.plan||{})[M]||{},pF=((D.web.plan||{})[M]||{})['Tổng'];
+  const ps=(Q,re)=>{const v=Object.entries(Q).filter(([k])=>re.test(k));return v.length?v.reduce((a,[,x])=>a+x,0):null};
+  const pS=ps(P,/./),pT=ps(PT,/./),pAll=[pF,pT,pS].every(x=>x!=null)?pF+pT+pS:null;
   const rr=(v,p)=>p?v/(p*dn/dim):null,ofp=(v,p)=>p?v/p:null,B=v=>money(v);
   const gauge=(v,p)=>p?`<div class="ch-share"><i style="width:${Math.min(100,v/p*100)}%"></i></div><div class="kpi-sub">${pct(ofp(v,p))} plan ${B(p)} · runrate ${pct(rr(v,p))}</div>`:'<div class="kpi-sub">Chưa có plan tháng này</div>';
   h+=`<div class="info" style="margin:0 0 10px">Tháng ${+M.slice(5)} · số tới <b>${fdy(R)}</b> (${dn}/${dim} ngày). Facebook = Hannaholala.com (Haravan); TikTok = Partner Center (Live + Video + khác); Shopee = GMV Buyer, tiền khách thực trả sau voucher, xu (ước tính từ Creator Center × tỷ lệ Affiliate). Runrate = MTD ÷ (plan × ${dn}/${dim}).</div>`;
@@ -367,11 +371,13 @@ function vReport(){
     kpi('Facebook MTD',B(m.fb),'web',gauge(m.fb,pF),'Hannaholala.com')].join('')}</div>`;
   /* bảng tóm tắt */
   const row=(name,mv,yv,p,cls)=>({name,mv,yv,p,pp:ofp(mv,p),rr:rr(mv,p),cls});
-  const SR=[row('Facebook (Hannaholala.com)',m.fb,y.fb,pF),row('TikTok',m.tt,y.tt,pT),row('Shopee',m.sp,y.sp,pS),
-    row('· Live Mega',m.mega,y.mega,P['Live Mega'],'sub'),row('· Live BAU',m.bau,y.bau,P['Live BAU'],'sub'),row('· Video',m.vid,y.vid,P['Video'],'sub')];
+  const SR=[row('Facebook (Hannaholala.com)',m.fb,y.fb,pF),row('TikTok',m.tt,y.tt,pT),
+    ...[['HO','Live','tthl'],['HO','Video','tthv'],['MCN','Live','ttml'],['MCN','Video','ttmv']].map(([g,l,k])=>row(`· [${g}] ${l}`,m[k],y[k],PT[`[${g}] ${l}`]??null,'sub')),
+    row('Shopee',m.sp,y.sp,pS),row('· Live Mega',m.mega,y.mega,ps(P,/Live Mega/),'sub'),row('· Live BAU',m.bau,y.bau,ps(P,/Live BAU/),'sub'),row('· Video',m.vid,y.vid,ps(P,/Video/),'sub'),
+    ...['HO','Olala','MCN'].flatMap(g=>[['Live Mega','_m'],['Live BAU','_b'],['Video','_v']].map(([l,k])=>row(`· [${g}] ${l}`,m[g+k],y[g+k],P[`[${g}] ${l}`]??null,'sub2')))];
   const pc=v=>v==null?'–':`<span style="color:${v>=1?'var(--green,#34a853)':v>=.85?'#f9ab00':'#e94235'}">${pct(v)}</span>`;
   h+=`<div class="table-wrap"><h3><span>Bảng tóm tắt</span><small>MTD ${fd(f)} – ${fd(R)} · Yesterday ${fd(R)}</small></h3><div class="tscroll"><table><thead><tr><th>Kênh</th><th class="r">MTD</th><th class="r">Yesterday</th><th class="r">Target</th><th class="r">% Target</th><th class="r">Runrate %</th></tr></thead><tbody>
-    ${SR.map(o=>`<tr${o.cls?' style="color:var(--text-2)"':''}><td class="name">${o.name}</td><td class="r">${B(o.mv)}</td><td class="r">${B(o.yv)}</td><td class="r">${o.p!=null?B(o.p):'–'}</td><td class="r">${o.p?pct(o.pp):'–'}</td><td class="r">${pc(o.rr)}</td></tr>`).join('')}
+    ${SR.map(o=>`<tr${o.cls?` style="color:var(--text-2)${o.cls==='sub2'?';font-size:12px':''}"`:''}><td class="name">${o.cls==='sub2'?'&nbsp;&nbsp;':''}${o.name}</td><td class="r">${B(o.mv)}</td><td class="r">${B(o.yv)}</td><td class="r">${o.p!=null?B(o.p):'–'}</td><td class="r">${o.p?pct(o.pp):'–'}</td><td class="r">${pc(o.rr)}</td></tr>`).join('')}
     <tr class="tr-total"><td>TOTAL</td><td class="r">${B(m.tot)}</td><td class="r">${B(y.tot)}</td><td class="r">${pAll!=null?B(pAll):'–'}</td><td class="r">${pAll?pct(ofp(m.tot,pAll)):'–'}</td><td class="r">${pc(rr(m.tot,pAll))}</td></tr></tbody></table></div></div>`;
   /* YTD + trend tháng */
   const MS=[];for(let i=1;i<=+R.slice(5,7);i++)MS.push(Y+'-'+String(i).padStart(2,'0'));
@@ -389,7 +395,7 @@ function vReport(){
   h+=table('rp-sh','Shopee · PFM theo ngày từng kênh',`GMV Buyer (ước tính) · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},...idl.map(i=>({k:i,l:esc(shNm(i)),f:money,r:1,w:120})),{k:'live',l:'Live',f:money,r:1,w:110},{k:'vid',l:'Video',f:money,r:1,w:110},{k:'tot',l:'Tổng',f:money,r:1,w:120}],SD,{limit:31,def:{k:'d',asc:false},total:st});
   const TD=days.map(d=>{const o=N[d];return {d,ho:o.tth,mcn:o.ttm,l:o.ttl,v:o.ttv,x:o.tt-o.ttl-o.ttv,tot:o.tt}});
   h+=table('rp-tt','TikTok · PFM theo ngày',`Live / Video · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},{k:'ho',l:'HO',f:money,r:1,w:110},{k:'mcn',l:'MCN',f:money,r:1,w:110},{k:'l',l:'Live',f:money,r:1,w:110},{k:'v',l:'Video',f:money,r:1,w:110},{k:'x',l:'Khác',f:money,r:1,w:100},{k:'tot',l:'Tổng',f:money,r:1,w:120}],TD,{limit:31,def:{k:'d',asc:false},total:{ho:m.tth,mcn:m.ttm,l:m.ttl,v:m.ttv,x:m.tt-m.ttl-m.ttv,tot:m.tt}});
-  return h+`<div class="info">Plan tháng: Shopee ${P['Live Mega']!=null?`Live Mega ${B(P['Live Mega'])} · Live BAU ${B(P['Live BAU'])} · Video ${B(P['Video'])}`:'chưa có'}; TikTok ${pT!=null?B(pT):'chưa có'}; Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = phiên live kéo dài nhiều ngày (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày).</div>`}
+  return h+`<div class="info">Plan tháng: Shopee ${pS!=null?B(pS):'chưa có'}, TikTok ${pT!=null?B(pT):'chưa có'}, Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = live ngày đôi (12.12, 11.11…) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày). Shopee: HO = Hannaholala, Olala = Olala Team, MCN = hannahteam2 + hannahteam3.</div>`}
 function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   const sh=shTot(f,t),shp=shTot(pf,pt),tt=ttTot(f,t),ttp=ttTot(pf,pt),md=mdTot(f,t),mdp=mdTot(pf,pt);
   const wb=webTot(f,t),wbp=webTot(pf,pt),hasWeb=ready('web');
