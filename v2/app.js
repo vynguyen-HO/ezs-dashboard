@@ -49,6 +49,8 @@ const ICON={
 /* ---------- data ---------- */
 /* Shopee: acc trong data → ID kênh live (Creator Center). HO = hannahteam1, các ID khác tính là MCN */
 const SHID={HO:'hannahteam1',HT:'olalamedia2'},shId=a=>SHID[a]||a||'hannahteam1';
+/* tên kênh hiển thị (BOD report): hannahteam1 = Hannaholala, olalamedia2 = Olala Team */
+const SHNM={hannahteam1:'Hannaholala',olalamedia2:'Olala Team'},shNm=i=>SHNM[i]||i;
 const D={},ST={};
 const LOAD={
   sh:async()=>{const [sku,items,aff,afs,ovw,gal]=await Promise.all([csv('shopee/data/sku_daily.csv'),csv('shopee/data/items.csv'),csv('shopee/data/aff_brand_daily.csv'),csv('shopee/data/aff_src_daily.csv').catch(()=>[]),csv('shopee/data/live_overview_daily.csv').catch(()=>[]),csv('shopee/data/live_gap_alloc.csv').catch(()=>[])]);
@@ -70,7 +72,16 @@ const LOAD={
     /* Affiliate tách Live / Video (aff_src_daily, có từ 10/2026); srcMin = ngày đầu có số tách theo ID kênh */
     const affS={live:[],video:[]},srcMin={};for(const r of afs){const sid=shId(r.acc);if(!srcMin[sid]||r.date<srcMin[sid])srcMin[sid]=r.date;if(!affS[r.src])continue;
       affS[r.src].push({d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid,b:r.brand||'Khác',k:bk(r.brand||'Khác'),nmv:+r.aff_gmv||0,pl:+r.aff_gmv_placed||0,o:+r.aff_orders||0})}
-    return {rows,aff:affR,affS,srcMin,gaps,items:I,max:mx}},
+    /* Phiên live kéo dài nhiều ngày (megalive): Creator Center ghi cả phiên vào ngày bắt đầu, các ngày sau = 0.
+       Chia lại GMV live (và đơn) của ngày bắt đầu cho các ngày của phiên theo tỷ trọng GMV live Affiliate (GMV Buyer) từng ngày */
+    const OV={},AL={},spread=[],nd=d=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10)};
+    for(const r of ovw)OV[r.date+'|'+shId(r.acc)]=+r.placed||0;for(const r of affS.live)AL[r.d+'|'+r.sid]=(AL[r.d+'|'+r.sid]||0)+r.pl;
+    for(const r of ovw){const sid=shId(r.acc);if(!((+r.placed||0)>0))continue;const days=[r.date];let d=nd(r.date);
+      while(OV[d+'|'+sid]===0&&(AL[d+'|'+sid]||0)>0){days.push(d);d=nd(d)}if(days.length<2)continue;
+      const w=days.map(x=>AL[x+'|'+sid]||0),W=w.reduce((a,b)=>a+b,0);if(!W)continue;const sh=w.map(x=>x/W);
+      for(const x of rows.filter(y=>y.d===r.date&&y.sid===sid&&y.gl>0)){for(let i=1;i<days.length;i++)if(sh[i])rows.push({...x,d:days[i],gl:x.gl*sh[i],gv:0,o:x.o*sh[i],lp:x.lp*sh[i],sp:1});x.gl*=sh[0];x.o*=sh[0];x.lp*=sh[0]}
+      spread.push([sid,days,+r.placed||0])}
+    return {rows,aff:affR,affS,srcMin,gaps,spread,items:I,max:mx}},
   tt:async()=>{const [ls,vd,cd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[]),csv('tiktok/data/creator_daily.csv').catch(()=>[])]);
     const live=ls.map(r=>({d:r.date,ch:r.channel,cr:r.creator,ti:r.title,g:+r.gmv||0,o:+r.sku_orders||0,c:+r.customers||0,v:+r.viewers||0,du:+r.duration_min||0}));
     const vid=vd.map(r=>({d:r.date,ch:r.channel,cr:r.creator,g:+r.gmv||0}));
@@ -375,17 +386,21 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   const ds=[];if(fm!=='video')ds.push({label:'Live',data:X.map(d=>L[d]||0),backgroundColor:C.shopee,borderRadius:3,stack:'g'});if(fm!=='live')ds.push({label:'Video',data:X.map(d=>Vv[d]||0),backgroundColor:C.shopee2,borderRadius:3,stack:'g'});
   if(fm==='all')ds.push({label:'Affiliate NMV',data:X.map(d=>N[d]||0),type:'line',borderColor:C.web,backgroundColor:C.web,pointRadius:2,tension:.3,stack:'n'});
   const idl=shIds().filter(([i,c])=>(a==='all'||c===a)&&(!ids.size||ids.has(i))),accs=idl.map(([i])=>shTot(f,t,a,fm,S.brands,new Set([i])).g);
-  h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo ID kênh','GMV Seller theo ID kênh live')}</div>`;
-  plot('sh-daily',barCfg(X.map(fd),ds));plot('sh-acc',donutCfg(idl.map(([i,c])=>`${i} (${c})`),accs,['#e94235','#9aa0a6','#f9ab00','#8e44ad','#00897b','#4285f4']));
-  /* PFM by Creator: GMV Buyer Affiliate (Purchase Value, mọi trạng thái) theo ID kênh; Live / Video = phần GMV Buyer đến từ live / video (aff_src_daily);
-     AOV = NMV ÷ đơn không huỷ. Theo bộ lọc Account / ID / brand, không theo Live-Video */
-  {const A={},add=(sid,k,v)=>{const o=A[sid]=A[sid]||{g:0,gl:0,gv:0,n:0,o:0};o[k]+=v};
-   if(!catOn()){for(const r of D.sh.aff)if(r.pl!=null&&inR(r,f,t)&&shOk(r)&&brOk(r)){add(r.sid,'g',r.pl);add(r.sid,'n',r.nmv);add(r.sid,'o',r.o)}
-     for(const [src,k] of [['live','gl'],['video','gv']])for(const r of D.sh.affS[src]||[])if(inR(r,f,t)&&shOk(r)&&brOk(r))add(r.sid,k,r.pl)}
-   const R=idl.map(([i,c])=>{const o=A[i]||{g:0,gl:0,gv:0,n:0,o:0};return {name:i,ch:c,g:o.g,gl:o.gl,gv:o.gv,aov:div(o.n,o.o),n:o.n,o:o.o}}).filter(o=>o.g);
-   const tt=R.reduce((x,o)=>{x.g+=o.g;x.gl+=o.gl;x.gv+=o.gv;x.n+=o.n;x.o+=o.o;return x},{g:0,gl:0,gv:0,n:0,o:0});tt.aov=div(tt.n,tt.o);
-   h+=table('sh-id','PFM by Creator',`GMV Buyer · ${R.length} ID`,[{k:'name',l:'ID kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV Buyer',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV',f:money,r:1,w:130}],
-     R,{limit:30,def:{k:'g',asc:false},total:tt})}
+  h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo kênh','GMV Creator Center theo kênh live')}</div>`;
+  plot('sh-daily',barCfg(X.map(fd),ds));plot('sh-acc',donutCfg(idl.map(([i,c])=>`${shNm(i)} (${c})`),accs,['#e94235','#9aa0a6','#f9ab00','#8e44ad','#00897b','#4285f4']));
+  {const sp=(D.sh.spread||[]).filter(([sd,days])=>days.some(d=>inR({d},f,t))&&(!ids.size||ids.has(sd))&&(a==='all'||(sd==='hannahteam1'?'HO':'MCN')===a));
+   if(sp.length)h+=`<div class="warnbox">Phiên live nhiều ngày: Creator Center ghi cả phiên vào ngày bắt đầu (${sp.map(([sd,days,v])=>`${esc(shNm(sd))} ${fd(days[0])}: ${money(v)}`).join(', ')}). Số theo ngày đã chia lại cho ${sp.map(([sd,days])=>`${fd(days[0])}–${fd(days[days.length-1])}`).join(', ')} theo tỷ trọng GMV live Affiliate từng ngày; tổng phiên giữ nguyên.</div>`}
+  /* PFM by Creator: GMV Creator Center (đơn đã đặt, gồm phần bù tới tổng chính thức của phiên live) theo kênh; AOV = GMV live ÷ đơn live.
+     Theo bộ lọc Account / ID / brand, không theo Live-Video */
+  {const R=idl.map(([i,c])=>{const o=shTot(f,t,a,'all',S.brands,new Set([i]));return {name:shNm(i),ch:c,g:o.gl+o.gv,gl:o.gl,gv:o.gv,lp:o.lp,o:o.o,aov:o.aov}}).filter(o=>o.g);
+   const tt=R.reduce((x,o)=>{x.g+=o.g;x.gl+=o.gl;x.gv+=o.gv;x.lp+=o.lp;x.o+=o.o;return x},{g:0,gl:0,gv:0,lp:0,o:0});tt.aov=div(tt.lp,tt.o);
+   h+=table('sh-id','PFM by Creator',`GMV Creator Center · ${R.length} kênh`,[{k:'name',l:'Kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV live',f:money,r:1,w:130}],
+     R,{limit:30,def:{k:'g',asc:false},total:tt})
+  /* PFM theo ngày từng kênh (GMV Creator Center, theo bộ lọc Live / Video) */
+   const val0=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv,DY={};for(const r of D.sh.rows)if(inR(r,f,t)&&shOk(r)&&brOk(r)&&(!catOn()||catOk(r))){const o=DY[r.d]=DY[r.d]||{d:r.d,tot:0};o[r.sid]=(o[r.sid]||0)+val0(r);o.tot+=val0(r)}
+   const DR=Object.values(DY),dt=DR.reduce((x,o)=>{for(const [i] of idl)x[i]=(x[i]||0)+(o[i]||0);x.tot+=o.tot;return x},{tot:0});
+   h+=table('sh-day','PFM theo ngày',`GMV Creator Center${fm==='live'?' · Live':fm==='video'?' · Video':' · Live + Video'} · ${DR.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:110},...idl.map(([i])=>({k:i,l:esc(shNm(i)),f:money,r:1,w:130})),{k:'tot',l:'Tổng',f:money,r:1,w:130}],
+     DR,{limit:93,def:{k:'d',asc:false},total:dt})}
   const val=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv;
   const prevB={};for(const r of D.sh.rows)if(inR(r,pf,pt)&&shOk(r)&&brOk(r))prevB[r.b]=(prevB[r.b]||0)+val(r);
   const affB={};for(const r of affRows(fm))if(inR(r,f,t)&&shOk(r)&&brOk(r))affB[r.k]=(affB[r.k]||0)+r.nmv;
