@@ -53,7 +53,7 @@ const SHID={HO:'hannahteam1',HT:'olalamedia2'},shId=a=>SHID[a]||a||'hannahteam1'
 const SHNM={hannahteam1:'Hannaholala',olalamedia2:'Olala Team'},shNm=i=>SHNM[i]||i;
 const D={},ST={};
 const LOAD={
-  sh:async()=>{const [sku,items,aff,afs,ovw,gal,brt]=await Promise.all([csv('shopee/data/sku_daily.csv'),csv('shopee/data/items.csv'),csv('shopee/data/aff_brand_daily.csv'),csv('shopee/data/aff_src_daily.csv').catch(()=>[]),csv('shopee/data/live_overview_daily.csv').catch(()=>[]),csv('shopee/data/live_gap_alloc.csv').catch(()=>[]),csv('shopee/data/buyer_ratio.csv').catch(()=>[])]);
+  sh:async()=>{const [sku,items,aff,afs,ovw,gal,brt,vov]=await Promise.all([csv('shopee/data/sku_daily.csv'),csv('shopee/data/items.csv'),csv('shopee/data/aff_brand_daily.csv'),csv('shopee/data/aff_src_daily.csv').catch(()=>[]),csv('shopee/data/live_overview_daily.csv').catch(()=>[]),csv('shopee/data/live_gap_alloc.csv').catch(()=>[]),csv('shopee/data/buyer_ratio.csv').catch(()=>[]),csv('shopee/data/video_overview_daily.csv').catch(()=>[])]);
     /* GMV Buyer = "Thành tiền" buyer thực trả (sau voucher, xu, hỗ trợ vận chuyển) = GMV Seller (Creator Center) × tỷ lệ của SKU trong tháng
        (tiền trả / đơn trên Affiliate ÷ giá bán / đơn trên Creator Center, tools/shopee/buyer_ratio.py); SKU không có số Affiliate, video
        và phần live chưa có trong danh sách sản phẩm dùng tỷ lệ trung bình của kênh trong tháng; tháng chưa có tỷ lệ dùng tháng gần nhất */
@@ -78,6 +78,15 @@ const LOAD={
       /* số đơn còn thiếu so với tổng chính thức (overview orders) chia theo GMV của các dòng bù */
       const og=Math.max(0,(+r.orders||0)-(sumO[r.date+'|'+sid]||0)),add=rows.slice(n0),ag=add.reduce((x,y)=>x+y.gls,0);if(og&&ag)for(const y of add)y.o=og*y.gls/ag;
       gaps.push([r.date,sid,gapB,(gap-rest)*q])}
+    /* Video: danh sách sản phẩm video thường chưa có số ngày gần nhất lúc job chạy; tổng chính thức (video_overview_daily) bù phần thiếu,
+       chia về brand theo tỷ trọng GMV video của kênh 14 ngày trước đó (ước tính) */
+    const vgaps=[];{const sv={},vb={};for(const r of rows){if(!r.gvs)continue;const k=r.d+'|'+r.sid;sv[k]=(sv[k]||0)+r.gvs}
+     for(const r of vov){const sid=shId(r.acc),ch=r.acc==='HO'?'HO':'MCN',gapS=(+r.placed||0)-(sv[r.date+'|'+sid]||0);if(!(gapS>Math.max(1e6,.05*(+r.placed||0))))continue;
+      const d0=new Date(r.date+'T00:00:00Z');d0.setUTCDate(d0.getUTCDate()-14);const lo=d0.toISOString().slice(0,10),W={};let tw=0;
+      for(const x of rows)if(x.sid===sid&&x.gvs&&!x.est&&x.d>=lo&&x.d<r.date){W[x.b]=(W[x.b]||0)+x.gvs;tw+=x.gvs}
+      const q=rAcc(r.date,r.acc);if(!tw)W[UNB]=tw=1;
+      for(const b in W){const v=gapS*W[b]/tw;rows.push({d:r.date,ch,sid,gl:0,gv:v*q,gls:0,gvs:v,o:0,lp:0,b,k:bk(b),id:'',cut:1,est:1})}
+      vgaps.push([r.date,sid,gapS*q])}}
     const affR=aff.map(r=>({d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),b:r.brand||'Khác',k:bk(r.brand||'Khác'),nmv:+r.aff_gmv||0,pl:r.aff_gmv_placed===''||r.aff_gmv_placed==null?null:+r.aff_gmv_placed,o:+r.aff_orders||0}));
     /* Affiliate tách Live / Video (aff_src_daily, có từ 10/2026); srcMin = ngày đầu có số tách theo ID kênh */
     const affS={live:[],video:[]},srcMin={};for(const r of afs){const sid=shId(r.acc);if(!srcMin[sid]||r.date<srcMin[sid])srcMin[sid]=r.date;if(!affS[r.src])continue;
@@ -91,7 +100,7 @@ const LOAD={
       const w=days.map(x=>AL[x+'|'+sid]||0),W=w.reduce((a,b)=>a+b,0);if(!W)continue;const sh=w.map(x=>x/W);
       for(const x of rows.filter(y=>y.d===r.date&&y.sid===sid&&(y.gl>0||y.gls>0))){for(let i=1;i<days.length;i++)if(sh[i])rows.push({...x,d:days[i],gl:x.gl*sh[i],gv:0,gls:x.gls*sh[i],gvs:0,o:x.o*sh[i],lp:x.lp*sh[i],sp:1});x.gl*=sh[0];x.gls*=sh[0];x.o*=sh[0];x.lp*=sh[0]}
       spread.push([sid,days,+r.placed||0])}
-    return {rows,aff:affR,affS,srcMin,gaps,spread,items:I,max:mx}},
+    return {rows,aff:affR,affS,srcMin,gaps,vgaps,spread,items:I,max:mx}},
   tt:async()=>{const [ls,vd,cd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[]),csv('tiktok/data/creator_daily.csv').catch(()=>[])]);
     const live=ls.map(r=>({d:r.date,ch:r.channel,cr:r.creator,ti:r.title,g:+r.gmv||0,o:+r.sku_orders||0,c:+r.customers||0,v:+r.viewers||0,du:+r.duration_min||0}));
     const vid=vd.map(r=>({d:r.date,ch:r.channel,cr:r.creator,g:+r.gmv||0}));
@@ -386,6 +395,8 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   if(catOn())h+=`<div class="warnbox">Đang lọc category <b>${esc(catLabel())}</b> (category Shopee của sản phẩm): Affiliate NMV và tỷ lệ huỷ chỉ có theo brand nên để trống; phần GMV live chưa phân bổ sản phẩm không tính.</div>`;
   {const g=(D.sh.gaps||[]).filter(([d,sd])=>inR({d},f,t)&&(!ids.size||ids.has(sd))&&(a==='all'||(sd==='hannahteam1'?'HO':'MCN')===a));
    if(g.length)h+=`<div class="warnbox">Creator Center chỉ trả tối đa 1.000 sản phẩm mỗi ngày: ${g.map(([d,sd,v,e])=>`${fd(d)} ${esc(sd)} thiếu ${money(v)}${e?` (đã chia ước tính ${money(e)} cho các brand)`:''}`).join(', ')} so với tổng chính thức. Phần thiếu được cộng vào GMV Seller Center và chia về brand theo tỷ trọng GMV Affiliate của các sản phẩm không có trong danh sách Creator Center (brand có dấu * là có phần ước tính); phần không chia được nằm ở dòng "${UNB}".</div>`}
+  {const g=(D.sh.vgaps||[]).filter(([d,sd])=>inR({d},f,t)&&(!ids.size||ids.has(sd))&&(a==='all'||(sd==='hannahteam1'?'HO':'MCN')===a));
+   if(g.length&&fm!=='live')h+=`<div class="warnbox">Video ${g.map(([d,sd,v])=>`${fd(d)} ${esc(sd)} ${money(v)}`).join(', ')}: danh sách sản phẩm video chưa có số, lấy theo tổng Video chính thức của Creator Center và chia về brand theo tỷ trọng video 14 ngày trước (ước tính, brand có dấu *).</div>`}
   if(fm!=='all'){const m=shIds().filter(([i,c])=>(a==='all'||c===a)&&(!ids.size||ids.has(i))).map(([i])=>D.sh.srcMin[i]).filter(Boolean).sort().pop();
     if(!m)h+=`<div class="warnbox">Chưa có số Affiliate tách ${fm==='live'?'Live':'Video'}.</div>`;
     else if(pf<m)h+=`<div class="warnbox">Affiliate tách ${fm==='live'?'Live':'Video'} có từ ${fd(m)}; ngày trước đó (kể cả kỳ so sánh) không có số tách nên không tính.</div>`}
