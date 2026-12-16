@@ -349,13 +349,13 @@ function vReport(){
   if(pfOn())h+=`<div class="warnbox">Report daily luôn tính toàn bộ, không theo bộ lọc brand / sản phẩm đang chọn.</div>`;
   const DD=d=>d.slice(5,7)===d.slice(8,10),MG=new Set();for(const [sid,days] of D.sh.spread||[])if(days.some(DD))for(const d of days)MG.add(sid+'|'+d);
   const grp=sid=>sid==='hannahteam1'?'HO':sid==='olalamedia2'?'Olala':'MCN',isMega=(sid,d)=>DD(d)||MG.has(sid+'|'+d);
-  const z=()=>({fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,tthl:0,tthv:0,ttml:0,ttmv:0,sp:0,mega:0,bau:0,vid:0,HO_m:0,HO_b:0,HO_v:0,Olala_m:0,Olala_b:0,Olala_v:0,MCN_m:0,MCN_b:0,MCN_v:0,sid:{}});
+  const z=()=>({fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,tthl:0,tthv:0,ttml:0,ttmv:0,sp:0,mega:0,bau:0,vid:0,HO_m:0,HO_b:0,HO_v:0,Olala_m:0,Olala_b:0,Olala_v:0,MCN_m:0,MCN_b:0,MCN_v:0,sid:{},sl:{},sv:{}});
   const N={};const nb=k=>N[k]=N[k]||z();
   /* gom theo ngày một lần cho cả năm */
   for(const r of D.web.rows)if(r.ch==='web'&&r.d>=Y&&r.d<=R)nb(r.d).fb+=r.g;
   for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=Y&&r.d<=R){const o=nb(r.d),a=r.ch==='HO'?'tth':'ttm';o.tt+=r.g;if(key){o[key]+=r.g;o[a+(key==='ttl'?'l':'v')]+=r.g}o[a]+=r.g}
-  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv,G=grp(r.sid),mg=isMega(r.sid,r.d);o.sp+=g;o.vid+=r.gv;o[G+'_v']+=r.gv;if(mg){o.mega+=r.gl;o[G+'_m']+=r.gl}else{o.bau+=r.gl;o[G+'_b']+=r.gl}o.sid[r.sid]=(o.sid[r.sid]||0)+g}
-  const sum=(a,b)=>{const s=z();for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(k!=='sid')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
+  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv,G=grp(r.sid),mg=isMega(r.sid,r.d);o.sp+=g;o.vid+=r.gv;o[G+'_v']+=r.gv;if(mg){o.mega+=r.gl;o[G+'_m']+=r.gl}else{o.bau+=r.gl;o[G+'_b']+=r.gl}o.sid[r.sid]=(o.sid[r.sid]||0)+g;o.sl[r.sid]=(o.sl[r.sid]||0)+r.gl;o.sv[r.sid]=(o.sv[r.sid]||0)+r.gv}
+  const sum=(a,b)=>{const s=z();for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(typeof s[k]==='number')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
   const m=sum(f,R),y=sum(R,R),ytd=sum(Y+'-01-01',R);
   const P=(D.sh.plan||{})[M]||{},PT=(D.tt.plan||{})[M]||{},pF=((D.web.plan||{})[M]||{})['Tổng'];
   const ps=(Q,re)=>{const v=Object.entries(Q).filter(([k])=>re.test(k));return v.length?v.reduce((a,[,x])=>a+x,0):null};
@@ -400,7 +400,7 @@ function vReport(){
    const wt=D.web.max>R?D.web.rows.filter(r=>r.ch==='web'&&r.d===D.web.max).reduce((a,r)=>a+r.g,0):null;
    const strip=o=>{const x={...o};return x};
    window.__RP={R,dn,dim,month:M,plan:{sp:P,tt:PT,fb:pF},m:strip(m),y:strip(y),ytd:strip(ytd),months:MS.map((x,i)=>({month:x,fb:MV[i].fb,tt:MV[i].tt,sp:MV[i].sp})),
-     days:days.map(d=>({d,fb:N[d].fb,tt:N[d].tt,sp:N[d].sp,live:N[d].mega+N[d].bau,vid:N[d].vid,sid:N[d].sid})),ids:idl.map(i=>[i,shNm(i)]),tiktok:Object.values(TC),today:wt==null?null:{d:D.web.max,fb:wt}}}
+     days:days.map(d=>({d,fb:N[d].fb,tt:N[d].tt,sp:N[d].sp,live:N[d].mega+N[d].bau,vid:N[d].vid,sid:N[d].sid,sl:N[d].sl,sv:N[d].sv})),ids:idl.map(i=>[i,shNm(i)]),tiktok:Object.values(TC),today:wt==null?null:{d:D.web.max,fb:wt}}}
   return h+`<div class="info">Plan tháng: Shopee ${pS!=null?B(pS):'chưa có'}, TikTok ${pT!=null?B(pT):'chưa có'}, Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = live ngày đôi (12.12, 11.11…) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày). Shopee: HO = Hannaholala, Olala = Olala Team, MCN = hannahteam2 + hannahteam3.</div>`}
 function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   const sh=shTot(f,t),shp=shTot(pf,pt),tt=ttTot(f,t),ttp=ttTot(pf,pt),md=mdTot(f,t),mdp=mdTot(pf,pt);
