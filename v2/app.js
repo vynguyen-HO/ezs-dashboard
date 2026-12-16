@@ -55,19 +55,22 @@ const D={},ST={};
 const LOAD={
   sh:async()=>{const [sku,items,aff,afs,ovw,gal]=await Promise.all([csv('shopee/data/sku_daily.csv'),csv('shopee/data/items.csv'),csv('shopee/data/aff_brand_daily.csv'),csv('shopee/data/aff_src_daily.csv').catch(()=>[]),csv('shopee/data/live_overview_daily.csv').catch(()=>[]),csv('shopee/data/live_gap_alloc.csv').catch(()=>[])]);
     const I={};items.forEach(r=>I[r.item_id]=r);const rows=[];let mx='';
-    for(const r of sku){const gl=+r.lp||0,gv=+r.vp||0,o=+r.lo||0;/* GMV Seller = GMV đơn đã đặt (placed); GMV Buyer (đã xác nhận) không dùng */if(!gl&&!gv&&!o)continue;const it=I[r.item_id]||{};
-      const b=it.brand||'Chưa xác định';rows.push({pf:'sh',d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),gl,gv,o,lp:+r.lp||0,b,k:bk(b),id:r.item_id});if(r.date>mx)mx=r.date}
+    /* GMV chính = GMV Buyer = đơn đã xác nhận (lc / vc); GMV Seller = đơn đã đặt (lp / vp) giữ ở gls / gvs để so */
+    for(const r of sku){const gl=+r.lc||0,gv=+r.vc||0,gls=+r.lp||0,gvs=+r.vp||0,o=+r.lo||0;if(!gl&&!gv&&!gls&&!gvs&&!o)continue;const it=I[r.item_id]||{};
+      const b=it.brand||'Chưa xác định';rows.push({pf:'sh',d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),gl,gv,gls,gvs,o,lp:gl,b,k:bk(b),id:r.item_id});if(r.date>mx)mx=r.date}
     /* Creator Center chỉ trả tối đa 1.000 sản phẩm / ngày: phần GMV live còn thiếu so với tổng chính thức (live_overview_daily)
        thành một dòng "Chưa phân bổ brand" để tổng GMV đủ; brand của phần này không biết được */
-    const UNB='Chưa phân bổ brand',sum={},sumO={};for(const r of rows){sum[r.d+'|'+r.sid]=(sum[r.d+'|'+r.sid]||0)+r.gl;sumO[r.d+'|'+r.sid]=(sumO[r.d+'|'+r.sid]||0)+r.o}const gaps=[];
+    const UNB='Chưa phân bổ brand',sum={},sumS={},sumO={};for(const r of rows){const k=r.d+'|'+r.sid;sum[k]=(sum[k]||0)+r.gl;sumS[k]=(sumS[k]||0)+r.gls;sumO[k]=(sumO[k]||0)+r.o}const gaps=[];
     const GA={};for(const r of gal){(GA[r.date+'|'+r.acc]=GA[r.date+'|'+r.acc]||[]).push(r)}
-    for(const r of ovw){const sid=shId(r.acc),ch=r.acc==='HO'?'HO':'MCN',gap=(+r.placed||0)-(sum[r.date+'|'+sid]||0);if(!(gap>Math.max(5e6,.02*(+r.placed||0))))continue;
+    for(const r of ovw){const sid=shId(r.acc),ch=r.acc==='HO'?'HO':'MCN',gapS=(+r.placed||0)-(sumS[r.date+'|'+sid]||0);if(!(gapS>Math.max(5e6,.02*(+r.placed||0))))continue;
+      /* phần thiếu tính theo GMV Seller (đơn đã đặt); phần GMV Buyer tương ứng = tổng đã xác nhận của phiên − tổng theo sản phẩm, chia theo cùng tỷ lệ */
+      const gapB=Math.max(0,(+r.confirmed||0)-(sum[r.date+'|'+sid]||0)),q=gapB/gapS,gap=gapS;
       /* phần thiếu đã chia ước tính theo brand (live_gap_alloc: tỷ trọng GMV Affiliate của các sản phẩm không có trong danh sách) */
-      const n0=rows.length;let rest=gap;for(const a of GA[r.date+'|'+r.acc]||[]){const v=Math.min(+a.gmv||0,rest);if(v<=0)continue;rest-=v;rows.push({d:r.date,ch,sid,gl:v,gv:0,o:0,lp:0,b:a.brand,k:bk(a.brand),id:'',cut:1,est:1})}
-      if(rest>1e6)rows.push({d:r.date,ch,sid,gl:rest,gv:0,o:0,lp:0,b:UNB,k:bk(UNB),id:'',cut:1});
+      const n0=rows.length;let rest=gap;for(const a of GA[r.date+'|'+r.acc]||[]){const v=Math.min(+a.gmv||0,rest);if(v<=0)continue;rest-=v;rows.push({d:r.date,ch,sid,gl:v*q,gv:0,gls:v,gvs:0,o:0,lp:0,b:a.brand,k:bk(a.brand),id:'',cut:1,est:1})}
+      if(rest>1e6)rows.push({d:r.date,ch,sid,gl:rest*q,gv:0,gls:rest,gvs:0,o:0,lp:0,b:UNB,k:bk(UNB),id:'',cut:1});
       /* số đơn còn thiếu so với tổng chính thức (overview orders) chia theo GMV của các dòng bù */
-      const og=Math.max(0,(+r.orders||0)-(sumO[r.date+'|'+sid]||0)),add=rows.slice(n0),ag=add.reduce((x,y)=>x+y.gl,0);if(og&&ag)for(const y of add)y.o=og*y.gl/ag;
-      gaps.push([r.date,sid,gap,gap-rest])}
+      const og=Math.max(0,(+r.orders||0)-(sumO[r.date+'|'+sid]||0)),add=rows.slice(n0),ag=add.reduce((x,y)=>x+y.gls,0);if(og&&ag)for(const y of add)y.o=og*y.gls/ag;
+      gaps.push([r.date,sid,gapB,(gap-rest)*q])}
     const affR=aff.map(r=>({d:r.date,ch:r.acc==='HO'?'HO':'MCN',sid:shId(r.acc),b:r.brand||'Khác',k:bk(r.brand||'Khác'),nmv:+r.aff_gmv||0,pl:r.aff_gmv_placed===''||r.aff_gmv_placed==null?null:+r.aff_gmv_placed,o:+r.aff_orders||0}));
     /* Affiliate tách Live / Video (aff_src_daily, có từ 10/2026); srcMin = ngày đầu có số tách theo ID kênh */
     const affS={live:[],video:[]},srcMin={};for(const r of afs){const sid=shId(r.acc);if(!srcMin[sid]||r.date<srcMin[sid])srcMin[sid]=r.date;if(!affS[r.src])continue;
@@ -79,8 +82,8 @@ const LOAD={
     for(const r of ovw){const sid=shId(r.acc);if(!((+r.placed||0)>0))continue;const days=[r.date];let d=nd(r.date);
       while(OV[d+'|'+sid]===0&&(AL[d+'|'+sid]||0)>0){days.push(d);d=nd(d)}if(days.length<2)continue;
       const w=days.map(x=>AL[x+'|'+sid]||0),W=w.reduce((a,b)=>a+b,0);if(!W)continue;const sh=w.map(x=>x/W);
-      for(const x of rows.filter(y=>y.d===r.date&&y.sid===sid&&y.gl>0)){for(let i=1;i<days.length;i++)if(sh[i])rows.push({...x,d:days[i],gl:x.gl*sh[i],gv:0,o:x.o*sh[i],lp:x.lp*sh[i],sp:1});x.gl*=sh[0];x.o*=sh[0];x.lp*=sh[0]}
-      spread.push([sid,days,+r.placed||0])}
+      for(const x of rows.filter(y=>y.d===r.date&&y.sid===sid&&(y.gl>0||y.gls>0))){for(let i=1;i<days.length;i++)if(sh[i])rows.push({...x,d:days[i],gl:x.gl*sh[i],gv:0,gls:x.gls*sh[i],gvs:0,o:x.o*sh[i],lp:x.lp*sh[i],sp:1});x.gl*=sh[0];x.gls*=sh[0];x.o*=sh[0];x.lp*=sh[0]}
+      spread.push([sid,days,+r.confirmed||0])}
     return {rows,aff:affR,affS,srcMin,gaps,spread,items:I,max:mx}},
   tt:async()=>{const [ls,vd,cd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[]),csv('tiktok/data/creator_daily.csv').catch(()=>[])]);
     const live=ls.map(r=>({d:r.date,ch:r.channel,cr:r.creator,ti:r.title,g:+r.gmv||0,o:+r.sku_orders||0,c:+r.customers||0,v:+r.viewers||0,du:+r.duration_min||0}));
@@ -164,12 +167,12 @@ const crOk=(r,ids)=>!ids||!ids.size||ids.has(r.cr);
 
 /* ---------- aggregates ---------- */
 const affRows=fmt=>D.sh.affS&&D.sh.affS[fmt]?D.sh.affS[fmt]:D.sh.aff;
-function shTot(f,t,acc='all',fmt='all',brand=S.brands,ids=null){const s={gl:0,gv:0,o:0,lp:0,nmv:0,apl:0,anm:0,ao:0};if(!D.sh)return s;
-  for(const r of D.sh.rows)if(inR(r,f,t)&&accOk(r,acc)&&sidOk(r,ids)&&(!brand||!brand.size||brand.has(r.k))&&catOk(r)){s.gl+=r.gl;s.gv+=r.gv;s.o+=r.o;s.lp+=r.lp}
+function shTot(f,t,acc='all',fmt='all',brand=S.brands,ids=null){const s={gl:0,gv:0,gls:0,gvs:0,o:0,lp:0,nmv:0,apl:0,anm:0,ao:0};if(!D.sh)return s;
+  for(const r of D.sh.rows)if(inR(r,f,t)&&accOk(r,acc)&&sidOk(r,ids)&&(!brand||!brand.size||brand.has(r.k))&&catOk(r)){s.gl+=r.gl;s.gv+=r.gv;s.gls+=r.gls||0;s.gvs+=r.gvs||0;s.o+=r.o;s.lp+=r.lp}
   /* Affiliate chỉ có theo brand, không lọc được theo category */
   if(!catOn())for(const r of affRows(fmt))if(inR(r,f,t)&&accOk(r,acc)&&sidOk(r,ids)&&(!brand||!brand.size||brand.has(r.k))){s.nmv+=r.nmv;s.ao+=r.o;if(r.pl!=null){s.apl+=r.pl;s.anm+=r.nmv}}
   if(catOn()){s.nmv=null;s.ao=null}
-  s.g=fmt==='live'?s.gl:fmt==='video'?s.gv:s.gl+s.gv;s.cancel=s.apl?1-s.anm/s.apl:null;s.aov=div(s.lp,s.o);return s}
+  s.g=fmt==='live'?s.gl:fmt==='video'?s.gv:s.gl+s.gv;s.gs=fmt==='live'?s.gls:fmt==='video'?s.gvs:s.gls+s.gvs;s.cancel=s.apl?1-s.anm/s.apl:null;s.aov=div(s.lp,s.o);return s}
 function ttTot(f,t,acc='all',fmt='all',ids=null){const s={gl:0,gv:0,o:0,c:0,v:0,n:0,du:0};
   if(pfOn()){if(!D.ttp)return (s.g=0,s);let g=0;for(const r of D.ttp.rows)if(inR(r,f,t)&&accOk(r,acc)&&crOk(r,ids)&&brOk(r)){g+=r.g;s.gl+=r.gl;s.gv+=r.gv;s.o+=r.o}
     s.g=fmt==='live'?s.gl:fmt==='video'?s.gv:g;s.n=null;s.aov=div(g,s.o);s.br=1;return s}
@@ -323,14 +326,14 @@ function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
 
   /* ===== COMMERCIAL ===== */
   h+=`<section class="module">${modHead('Commercial','pink','',`GMV · ${per}${pfOn()?' · '+esc(fLabel()):''}`)}`;
-  if(pfOn())h+=`<div class="warnbox">Đang lọc <b>${esc(fLabel())}</b>: Shopee = GMV Seller theo SKU, TikTok = GMV sản phẩm (có từ ${D.ttp?fdy(D.ttp.min):'–'}), Website = GMV sản phẩm.${catOn()?' Category: Shopee theo category Shopee; TikTok và Website ước tính theo sản phẩm Shopee cùng brand, tên gần nhất; Affiliate NMV để trống.':''}</div>`;
+  if(pfOn())h+=`<div class="warnbox">Đang lọc <b>${esc(fLabel())}</b>: Shopee = GMV Buyer (đơn đã xác nhận) theo SKU, TikTok = GMV sản phẩm (có từ ${D.ttp?fdy(D.ttp.min):'–'}), Website = GMV sản phẩm.${catOn()?' Category: Shopee theo category Shopee; TikTok và Website ước tính theo sản phẩm Shopee cùng brand, tên gần nhất; Affiliate NMV để trống.':''}</div>`;
   if(!ready('sh','tt'))h+=waitBox('sh','tt');
   else{const src=[['Shopee',sh.g,C.shopee,`Live ${money(sh.gl)} · Video ${money(sh.gv)}`],['TikTok',tt.g,C.tiktok,`Live ${money(tt.gl)} · Video ${money(tt.gv)}${tt.gx?' · Khác '+money(tt.gx):''}`],['Website',wb.g,C.web,hasWeb?`${int(wb.o)} đơn · AOV ${money(wb.aov)}`:'']];
     h+=`<div class="hero-gmv segc"><div><div class="hero-label">GMV tổng</div><div class="segc-top"><span class="hero-value">${money(tot)}</span>${delta(totD)}</div>${hasWeb&&!wbCov?`<div class="kpi-sub">So sánh kỳ trước chỉ tính Shopee + TikTok (website có số từ ${fd(D.web.min)})</div>`:''}
       <div class="segc-row">${src.map(([l,v,c,d])=>`<div class="segc-it" style="flex:${Math.max(v||0,tot*0.2)}"><i style="background:${c}" title="${l}: ${money(v)}"></i><div class="segc-l"><b>${l} ${money(v)}</b> · ${pct(div(v,tot))}</div>${d?`<div class="kpi-sub">${d}</div>`:''}</div>`).join('')}</div></div></div>`;
     h+=`<div class="ch-row">${[
       chCard({cls:'shopee',icon:ICON.shopee,name:'Shopee',go:'shopee',max:D.sh.max,val:money(sh.g),delta:delta(chg(sh.g,shp.g)),share:div(sh.g,tot),
-        lines:[sub('Live',money(sh.gl)),sub('Video',money(sh.gv)),sub('HO / MCN',`${money(shTot(f,t,'HO').g)} / ${money(shTot(f,t,'MCN').g)}`),sub('Affiliate GMV Buyer',sh.apl?money(sh.apl):'–'),sub('Affiliate NMV',money(sh.nmv),'huỷ '+pct(sh.cancel))]}),
+        lines:[sub('Live',money(sh.gl)),sub('Video',money(sh.gv)),sub('HO / MCN',`${money(shTot(f,t,'HO').g)} / ${money(shTot(f,t,'MCN').g)}`),sub('GMV Seller (đã đặt)',money(sh.gs)),sub('Affiliate (mọi trạng thái)',sh.apl?money(sh.apl):'–'),sub('Affiliate NMV',money(sh.nmv),'huỷ '+pct(sh.cancel))]}),
       chCard({cls:'tiktok',icon:ICON.tiktok,name:'TikTok',go:'tiktok',max:D.tt.max,val:money(tt.g),delta:delta(chg(tt.g,ttp.g)),share:div(tt.g,tot),
         lines:[sub('Live',money(tt.gl)),sub('Video',money(tt.gv)),...(tt.gx?[sub('Khác (ngoài live / video)',money(tt.gx))]:[]),sub('HO / MCN',`${money(ttTot(f,t,'HO').g)} / ${money(ttTot(f,t,'MCN').g)}`),(tt.br?sub('Đơn',int(tt.o),'AOV '+money(tt.aov)):sub('Phiên live',int(tt.n),'AOV '+money(tt.aov)))]}),
       hasWeb?chCard({cls:'web',icon:ICON.web,name:'Hannaholala.com',go:'web',max:D.web.max,val:money(wb.g),delta:wbCov?delta(chg(wb.g,wbp.g)):`<div class="kpi-delta flat">Có số từ ${fd(D.web.min)}</div>`,share:div(wb.g,tot),
@@ -380,26 +383,26 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
     if(!m)h+=`<div class="warnbox">Chưa có số Affiliate tách ${fm==='live'?'Live':'Video'}.</div>`;
     else if(pf<m)h+=`<div class="warnbox">Affiliate tách ${fm==='live'?'Live':'Video'} có từ ${fd(m)}; ngày trước đó (kể cả kỳ so sánh) không có số tách nên không tính.</div>`}
   const affL='Affiliate NMV'+(fm==='live'?' (Live)':fm==='video'?' (Video)':'');
-  h+=`<div class="kpi-grid">${[kpi('GMV Seller / GMV Buyer',`${money(s.g)} <span style="font-weight:500;opacity:.7">/ ${s.apl?money(s.apl):'–'}</span>`,'shopee',delta(chg(s.g,p.g)),'Seller: đơn đã đặt, Creator Center · Buyer: Purchase Value Affiliate, mọi trạng thái'),kpi('GMV Live',money(s.gl),'pink',delta(chg(s.gl,p.gl))),kpi('GMV Video',money(s.gv),'gold',delta(chg(s.gv,p.gv))),
+  h+=`<div class="kpi-grid">${[kpi('GMV Buyer / GMV Seller',`${money(s.g)} <span style="font-weight:500;opacity:.7">/ ${money(s.gs)}</span>`,'shopee',delta(chg(s.g,p.g)),`Buyer: đơn đã xác nhận · Seller: đơn đã đặt (Creator Center) · Affiliate ${s.apl?money(s.apl):'–'}`),kpi('GMV Live',money(s.gl),'pink',delta(chg(s.gl,p.gl))),kpi('GMV Video',money(s.gv),'gold',delta(chg(s.gv,p.gv))),
     kpi(affL,money(s.nmv),'web',delta(chg(s.nmv,p.nmv)),`${int(s.ao)} đơn`),kpi('Tỷ lệ huỷ (Aff'+(fm==='live'?' Live':fm==='video'?' Video':'')+')',pct(s.cancel),'tiktok',delta(chg(s.cancel,p.cancel),-1)),kpi('Đơn live',int(s.o),'green',delta(chg(s.o,p.o)),`AOV ${money(s.aov)}`)].join('')}</div>`;
   const X=chartDays(f,t),flt=r=>shOk(r)&&brOk(r);const L=series(D.sh.rows,X[0],X[X.length-1],r=>r.gl,flt),Vv=series(D.sh.rows,X[0],X[X.length-1],r=>r.gv,flt),N=series(affRows(fm),X[0],X[X.length-1],r=>r.nmv,flt);
   const ds=[];if(fm!=='video')ds.push({label:'Live',data:X.map(d=>L[d]||0),backgroundColor:C.shopee,borderRadius:3,stack:'g'});if(fm!=='live')ds.push({label:'Video',data:X.map(d=>Vv[d]||0),backgroundColor:C.shopee2,borderRadius:3,stack:'g'});
   if(fm==='all')ds.push({label:'Affiliate NMV',data:X.map(d=>N[d]||0),type:'line',borderColor:C.web,backgroundColor:C.web,pointRadius:2,tension:.3,stack:'n'});
   const idl=shIds().filter(([i,c])=>(a==='all'||c===a)&&(!ids.size||ids.has(i))),accs=idl.map(([i])=>shTot(f,t,a,fm,S.brands,new Set([i])).g);
-  h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo kênh','GMV Creator Center theo kênh live')}</div>`;
+  h+=`<div class="chart-grid wide">${chartCard('sh-daily','GMV theo ngày',`${fd(X[0])} – ${fd(X[X.length-1])}`)}${chartCard('sh-acc','Theo kênh','GMV Buyer theo kênh live')}</div>`;
   plot('sh-daily',barCfg(X.map(fd),ds));plot('sh-acc',donutCfg(idl.map(([i,c])=>`${shNm(i)} (${c})`),accs,['#e94235','#9aa0a6','#f9ab00','#8e44ad','#00897b','#4285f4']));
   {const sp=(D.sh.spread||[]).filter(([sd,days])=>days.some(d=>inR({d},f,t))&&(!ids.size||ids.has(sd))&&(a==='all'||(sd==='hannahteam1'?'HO':'MCN')===a));
    if(sp.length)h+=`<div class="warnbox">Phiên live nhiều ngày: Creator Center ghi cả phiên vào ngày bắt đầu (${sp.map(([sd,days,v])=>`${esc(shNm(sd))} ${fd(days[0])}: ${money(v)}`).join(', ')}). Số theo ngày đã chia lại cho ${sp.map(([sd,days])=>`${fd(days[0])}–${fd(days[days.length-1])}`).join(', ')} theo tỷ trọng GMV live Affiliate từng ngày; tổng phiên giữ nguyên.</div>`}
-  /* PFM by Creator: GMV Creator Center (đơn đã đặt, gồm phần bù tới tổng chính thức của phiên live) theo kênh; AOV = GMV live ÷ đơn live.
+  /* PFM by Creator: GMV Creator Center (đơn đã đặt, gồm phần bù tới tổng chính thức của phiên live) theo kênh; AOV = GMV Buyer live ÷ đơn live.
      Theo bộ lọc Account / ID / brand, không theo Live-Video */
   {const R=idl.map(([i,c])=>{const o=shTot(f,t,a,'all',S.brands,new Set([i]));return {name:shNm(i),ch:c,g:o.gl+o.gv,gl:o.gl,gv:o.gv,lp:o.lp,o:o.o,aov:o.aov}}).filter(o=>o.g);
    const tt=R.reduce((x,o)=>{x.g+=o.g;x.gl+=o.gl;x.gv+=o.gv;x.lp+=o.lp;x.o+=o.o;return x},{g:0,gl:0,gv:0,lp:0,o:0});tt.aov=div(tt.lp,tt.o);
-   h+=table('sh-id','PFM by Creator',`GMV Creator Center · ${R.length} kênh`,[{k:'name',l:'Kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV live',f:money,r:1,w:130}],
+   h+=table('sh-id','PFM by Creator',`GMV Buyer (Creator Center) · ${R.length} kênh`,[{k:'name',l:'Kênh',w:220},{k:'ch',l:'Acc',f:chTag,w:70},{k:'g',l:'GMV',f:money,r:1,w:130},{k:'gl',l:'Live',f:money,r:1,w:130},{k:'gv',l:'Video',f:money,r:1,w:130},{k:'aov',l:'AOV live',f:money,r:1,w:130}],
      R,{limit:30,def:{k:'g',asc:false},total:tt})
   /* PFM theo ngày từng kênh (GMV Creator Center, theo bộ lọc Live / Video) */
    const val0=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv,DY={};for(const r of D.sh.rows)if(inR(r,f,t)&&shOk(r)&&brOk(r)&&(!catOn()||catOk(r))){const o=DY[r.d]=DY[r.d]||{d:r.d,tot:0};o[r.sid]=(o[r.sid]||0)+val0(r);o.tot+=val0(r)}
    const DR=Object.values(DY),dt=DR.reduce((x,o)=>{for(const [i] of idl)x[i]=(x[i]||0)+(o[i]||0);x.tot+=o.tot;return x},{tot:0});
-   h+=table('sh-day','PFM theo ngày',`GMV Creator Center${fm==='live'?' · Live':fm==='video'?' · Video':' · Live + Video'} · ${DR.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:110},...idl.map(([i])=>({k:i,l:esc(shNm(i)),f:money,r:1,w:130})),{k:'tot',l:'Tổng',f:money,r:1,w:130}],
+   h+=table('sh-day','PFM theo ngày',`GMV Buyer${fm==='live'?' · Live':fm==='video'?' · Video':' · Live + Video'} · ${DR.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:110},...idl.map(([i])=>({k:i,l:esc(shNm(i)),f:money,r:1,w:130})),{k:'tot',l:'Tổng',f:money,r:1,w:130}],
      DR,{limit:93,def:{k:'d',asc:false},total:dt})}
   const val=r=>fm==='live'?r.gl:fm==='video'?r.gv:r.gl+r.gv;
   const prevB={};for(const r of D.sh.rows)if(inR(r,pf,pt)&&shOk(r)&&brOk(r))prevB[r.b]=(prevB[r.b]||0)+val(r);
@@ -408,12 +411,12 @@ const UNB='Chưa phân bổ brand';function vShopee(){const [f,t]=[S.f,S.t],[pf,
   const estB=new Set(D.sh.rows.filter(r=>r.est&&inR(r,f,t)&&shOk(r)&&brOk(r)&&val(r)).map(r=>r.b));
   const B=groupSum(D.sh.rows.filter(r=>inR(r,f,t)&&shOk(r)&&brOk(r)).map(r=>({b:r.b,g:val(r),gl:r.gl,gv:r.gv,o:r.o})),'b',['g','gl','gv','o']).filter(o=>o.g).map(o=>({...o,name:o.k+(estB.has(o.k)?' *':''),nmv:affB[bk(o.k)]||0,apl:o.k===UNB?null:aplB[bk(o.k)]||0,dl:o.k===UNB?null:chg(o.g,prevB[o.k])}));
   const T=B.reduce((x,o)=>x+o.g,0);
-  h+=table('sh-brand','GMV theo Brand',`${B.length} brand`,[{k:'name',l:'Brand'},{k:'g',l:'GMV Seller Center',f:money,r:1},{k:'share',l:'Share',f:(v,o)=>shareCell(o.g,o,T),r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'apl',l:'GMV Buyer',f:v=>v==null?'–':money(v),r:1},{k:'nmv',l:'NMV',f:money,r:1},{k:'o',l:'Đơn live',f:int,r:1},{k:'dl',l:'Δ kỳ trước',f:v=>v==null?'–':`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${pct(v)}</span>`,r:1}],
+  h+=table('sh-brand','GMV theo Brand',`${B.length} brand`,[{k:'name',l:'Brand'},{k:'g',l:'GMV Buyer',f:money,r:1},{k:'share',l:'Share',f:(v,o)=>shareCell(o.g,o,T),r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'apl',l:'Affiliate',f:v=>v==null?'–':money(v),r:1},{k:'nmv',l:'NMV',f:money,r:1},{k:'o',l:'Đơn live',f:int,r:1},{k:'dl',l:'Δ kỳ trước',f:v=>v==null?'–':`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${pct(v)}</span>`,r:1}],
     B.map(o=>({...o,share:o.g})),{limit:30,def:{k:'g',asc:false},total:{g:T,gl:s.gl,gv:s.gv,apl:B.reduce((a,o)=>a+(o.apl||0),0),nmv:s.nmv,o:s.o}});
   const K=groupSum(D.sh.rows.filter(r=>!r.cut&&inR(r,f,t)&&shOk(r)&&brOk(r)).map(r=>({id:r.id+'|'+r.ch+'|'+r.sid,g:val(r),gl:r.gl,gv:r.gv,o:r.o})),'id',['g','gl','gv','o']).filter(o=>o.g)
     .map(o=>{const [id,ch,sd]=o.k.split('|');const it=D.sh.items[id]||{};return {...o,name:cleanTitle(it.title||id),brand:it.brand||'–',ch,sd}});
-  h+=table('sh-sku','Top SKU',`${K.length} SKU`,[{k:'name',l:'Sản phẩm'},{k:'brand',l:'Brand'},{k:'sd',l:'ID kênh',f:(v,o)=>`${chTag(o.ch)} ${esc(v)}`},{k:'g',l:'GMV Seller',f:money,r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'o',l:'Đơn live',f:int,r:1}],K,{limit:30,def:{k:'g',asc:false}});
-  return h+`<div class="info">GMV Seller Center = GMV đơn đã đặt trên Creator Center (Live + Video, theo SKU, chưa trừ huỷ); cả phiên live tính vào ngày bắt đầu phiên, và mỗi ngày Shopee chỉ trả tối đa 1.000 sản phẩm (phần thiếu so với tổng chính thức nằm ở dòng "Chưa phân bổ brand"). GMV Buyer = Purchase Value của báo cáo Affiliate, mọi trạng thái đơn (kể cả huỷ), theo ngày đặt; Affiliate ghi số tiền khách trả nên thường thấp hơn Seller Center ở cùng sản phẩm. NMV = Purchase Value Affiliate, bỏ đơn trạng thái Cancelled, tính mọi đơn mua qua link của kênh theo ngày đặt, kể cả sản phẩm không gắn giỏ trong live và đơn đặt sau khi live kết thúc, nên một brand có thể có NMV cao hơn GMV Seller. Tỷ lệ huỷ = 1 − NMV ÷ GMV Buyer. Khi chọn Live / Video, Affiliate chỉ tính đơn đến từ live / video của kênh (nguồn trong báo cáo Affiliate, có từ 10/2026). So với ${fd(pf)} – ${fd(pt)}.</div>`}
+  h+=table('sh-sku','Top SKU',`${K.length} SKU`,[{k:'name',l:'Sản phẩm'},{k:'brand',l:'Brand'},{k:'sd',l:'ID kênh',f:(v,o)=>`${chTag(o.ch)} ${esc(v)}`},{k:'g',l:'GMV Buyer',f:money,r:1},{k:'gl',l:'Live',f:money,r:1},{k:'gv',l:'Video',f:money,r:1},{k:'o',l:'Đơn live',f:int,r:1}],K,{limit:30,def:{k:'g',asc:false}});
+  return h+`<div class="info">GMV Buyer = GMV đơn đã xác nhận trên Creator Center (Live + Video, theo SKU); GMV Seller = GMV đơn đã đặt (chưa trừ huỷ). Phiên live nhiều ngày được chia lại theo ngày (xem ghi chú ở trên), và mỗi ngày Shopee chỉ trả tối đa 1.000 sản phẩm (phần thiếu so với tổng chính thức nằm ở dòng "Chưa phân bổ brand"). Affiliate = Purchase Value của báo cáo Affiliate, mọi trạng thái đơn (kể cả huỷ), theo ngày đặt; link Affiliate rớt khoảng 45% đơn live nên chỉ dùng để chia brand và tính tỷ lệ huỷ. NMV = Purchase Value Affiliate, bỏ đơn trạng thái Cancelled, tính mọi đơn mua qua link của kênh theo ngày đặt, kể cả sản phẩm không gắn giỏ trong live và đơn đặt sau khi live kết thúc, nên một brand có thể có NMV cao hơn GMV Buyer. Tỷ lệ huỷ = 1 − NMV ÷ Affiliate. Khi chọn Live / Video, Affiliate chỉ tính đơn đến từ live / video của kênh (nguồn trong báo cáo Affiliate, có từ 10/2026). So với ${fd(pf)} – ${fd(pt)}.</div>`}
 
 function vTiktok(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);const [pp,pc]=fresh(D.tt&&D.tt.max);
   let h=secHead(ICON.tiktok+' TikTok — Live & Video (Partner Center, Olala MCN)',pp,pc)+`<div class="filter-bar">${sel('ttAcc','Account',S.ttAcc,ACC)}${ready('tt')?multiPick('ttIds','ID kênh (chọn nhiều)',ttIds().filter(([i,c])=>S.ttAcc==='all'||c===S.ttAcc).map(([i,c])=>[i,`@${i} (${c})`])):''}${sel('ttFmt','Live / Video',S.ttFmt,FMT)}</div>`;
@@ -614,7 +617,7 @@ function vBrand(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t),PF=new Set(S.brPf
     const tot={g:B.reduce((a,o)=>a+o.g,0),nt:B.reduce((a,o)=>a+o.nt,0)};['sh','shn','shl','shv','sha','sho','tt','ttn','ttl','ttv','tto','wb','wbg','wbo','shcp','shcn','ttcg'].forEach(k=>tot[k]=B.reduce((a,o)=>a+(o[k]||0),0));tot.csh=crt(tot.shn,tot.sh);tot.ctt=crt(tot.ttn,tot.ttcg);tot.cwb=crt(tot.wb,tot.wbg);tot.cal=cAll(tot);tot.ash=div(tot.sh,tot.sho);tot.att=div(tot.tt,tot.tto);tot.awb=div(tot.wb,tot.wbo);
     h+=table('br-all',PF.size>1?'So sánh brand theo kênh':'Brand · '+pl[CHS[0]],`${B.length} brand`,[{k:'name',l:'Brand',cls:'bn',w:148},...totCols,...CHS.flatMap(k=>cc[k])],
       B,{limit:100,def:{k:PF.size>1?'g':FLD[CHS[0]].gmv,asc:false},groups:[{l:'',span:1},...(totCols.length?[{l:'Tổng brand',span:totCols.length,cls:'pc-all tot'}]:[]),...CHS.filter(k=>cc[k].length).map(k=>({l:pl[k],span:cc[k].length,cls:'pc-'+k}))],total:tot});}
-  return h+`<div class="info">Shopee = GMV Seller Center (đơn đã đặt) Creator Center theo SKU (Live + Video); cột SP Aff đã đặt = GMV đơn Affiliate từ live + video theo ngày đặt (có từ 10/2026, không cộng vào GMV). TikTok = GMV sản phẩm do creator mang lại (Partner Center, Live/Video trực tiếp là phần GMV ghi nhận ngay trong live / video). Scom = GMV sản phẩm đơn Haravan kênh web (Hannaholala.com), đã trừ đơn huỷ, có từ ${fdy(D.web.min)}. NMV Shopee = Affiliate NMV của brand (đã trừ huỷ, mọi đơn qua link của kênh, có thể cao hơn GMV Creator Center). NMV TikTok = GMV sản phẩm × tỷ lệ NMV/GMV của shop bán trong tháng (báo cáo PFM TikTok theo shop, có tới ${D.ttp.nmMax?D.ttp.nmMax.slice(5)+'/'+D.ttp.nmMax.slice(0,4):'–'}; shop không có trong báo cáo dùng tỷ lệ chung của tháng; tháng sau đó chưa có NMV). Scom: báo cáo Haravan đã bỏ đơn huỷ nên NMV = Doanh thu; GMV Scom = NMV + giá trị đơn huỷ (chỉ có ở các ngày lấy từ sheet cũ). Chỉ số (thêm cột): mặc định 3 kênh hiện GMV, NMV; chọn 1 kênh hiện tất cả. Đơn Shopee = đơn live (Creator Center), Đơn TikTok = đơn sản phẩm, Đơn Scom = số đơn có sản phẩm của brand (một đơn nhiều brand được đếm ở mỗi brand); AOV = GMV ÷ Đơn (Scom: NMV ÷ Đơn). Tên brand được gộp giữa các kênh theo chữ cái (bỏ dấu, bỏ "THE"). So với ${fd(pf)} – ${fd(pt)}.</div>`}
+  return h+`<div class="info">Shopee = GMV Buyer (đơn đã xác nhận) Creator Center theo SKU (Live + Video); cột SP Aff đã đặt = GMV đơn Affiliate từ live + video theo ngày đặt (có từ 10/2026, không cộng vào GMV). TikTok = GMV sản phẩm do creator mang lại (Partner Center, Live/Video trực tiếp là phần GMV ghi nhận ngay trong live / video). Scom = GMV sản phẩm đơn Haravan kênh web (Hannaholala.com), đã trừ đơn huỷ, có từ ${fdy(D.web.min)}. NMV Shopee = Affiliate NMV của brand (đã trừ huỷ, mọi đơn qua link của kênh, có thể cao hơn GMV Creator Center). NMV TikTok = GMV sản phẩm × tỷ lệ NMV/GMV của shop bán trong tháng (báo cáo PFM TikTok theo shop, có tới ${D.ttp.nmMax?D.ttp.nmMax.slice(5)+'/'+D.ttp.nmMax.slice(0,4):'–'}; shop không có trong báo cáo dùng tỷ lệ chung của tháng; tháng sau đó chưa có NMV). Scom: báo cáo Haravan đã bỏ đơn huỷ nên NMV = Doanh thu; GMV Scom = NMV + giá trị đơn huỷ (chỉ có ở các ngày lấy từ sheet cũ). Chỉ số (thêm cột): mặc định 3 kênh hiện GMV, NMV; chọn 1 kênh hiện tất cả. Đơn Shopee = đơn live (Creator Center), Đơn TikTok = đơn sản phẩm, Đơn Scom = số đơn có sản phẩm của brand (một đơn nhiều brand được đếm ở mỗi brand); AOV = GMV ÷ Đơn (Scom: NMV ÷ Đơn). Tên brand được gộp giữa các kênh theo chữ cái (bỏ dấu, bỏ "THE"). So với ${fd(pf)} – ${fd(pt)}.</div>`}
 
 /* ---------- CRM Brand (mini): mỗi brand là một khách hàng ----------
    Mốc = ngày mới nhất mà cả Shopee, TikTok và Scom đều có số. GMV = Shopee GMV seller (đơn đã đặt) + TikTok GMV + Scom GMV (gồm đơn huỷ).
@@ -775,7 +778,7 @@ function vProduct(){const [f,t]=[S.f,S.t];
   h+=`<div class="kpi-grid">${[kpi('GMV sản phẩm',money(T),'pink'),kpi('Số sản phẩm',int(F.length),'gold'),kpi('Shopee',money(F.filter(o=>o.pf==='Shopee').reduce((a,o)=>a+o.g,0)),'shopee'),kpi('TikTok',money(F.filter(o=>o.pf==='TikTok').reduce((a,o)=>a+o.g,0)),'tiktok'),kpi('Website',money(F.filter(o=>o.pf==='Website').reduce((a,o)=>a+o.g,0)),'web')].join('')}</div>`;
   h+=table('pd-all','Top sản phẩm',q?`lọc "${esc(S.pdQ)}"`:'',[{k:'name',l:'Sản phẩm'},{k:'pf',l:'Sàn',f:v=>`<span class="tag ${v==='Shopee'?'tag-shopee':v==='Website'?'tag-web':'tag-tiktok'}">${v}</span>`},{k:'brand',l:'Brand'},{k:'cat',l:'Category'},{k:'g',l:'GMV',f:money,r:1},{k:'share',l:'Share',f:(v,o)=>shareCell(o.g,o,T),r:1},{k:'gl',l:'Live',f:v=>v==null?'–':money(v),r:1},{k:'gv',l:'Video',f:v=>v==null?'–':money(v),r:1},{k:'o',l:'Đơn',f:int,r:1}],
     F.map(o=>({...o,share:o.g})),{limit:100,def:{k:'g',asc:false}});
-  return h+`<div class="info">Shopee: GMV Seller (đơn đã đặt) theo SKU (đơn live = đơn đã đặt trong live). TikTok: GMV theo sản phẩm (có từ ${fdy(D.ttp.min)}); cột Live / Video của TikTok là GMV trực tiếp trong live / video. Website: GMV đơn Haravan kênh web, không chia Live / Video. Category (cấp 2 › cấp 3): Shopee theo category Shopee; TikTok và Website không có category nên ước tính theo sản phẩm Shopee cùng brand, tên gần nhất (dấu *).</div>`}
+  return h+`<div class="info">Shopee: GMV Buyer (đơn đã xác nhận) theo SKU (đơn live = đơn đã đặt trong live). TikTok: GMV theo sản phẩm (có từ ${fdy(D.ttp.min)}); cột Live / Video của TikTok là GMV trực tiếp trong live / video. Website: GMV đơn Haravan kênh web, không chia Live / Video. Category (cấp 2 › cấp 3): Shopee theo category Shopee; TikTok và Website không có category nên ước tính theo sản phẩm Shopee cùng brand, tên gần nhất (dấu *).</div>`}
 
 /* Deal Compare 3 kênh: trang riêng (deal/index.html), nhúng bằng iframe */
 function vDeal(){return `<div class="info" style="margin:0 0 10px">So sánh % saving cùng SKU (barcode) giữa Scom, Shopee, TikTok, kèm PFM, forecast và điểm ưu tiên deal. Bản chỉ xem, dữ liệu baseline Mega 11.11 (import 18/11), không theo bộ lọc ngày. <a href="#" id="dealFull">Mở toàn màn hình ↗</a></div>
