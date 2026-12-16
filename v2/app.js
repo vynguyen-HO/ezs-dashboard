@@ -395,6 +395,12 @@ function vReport(){
   h+=table('rp-sh','Shopee · PFM theo ngày từng kênh',`GMV Buyer (ước tính) · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},...idl.map(i=>({k:i,l:esc(shNm(i)),f:money,r:1,w:120})),{k:'live',l:'Live',f:money,r:1,w:110},{k:'vid',l:'Video',f:money,r:1,w:110},{k:'tot',l:'Tổng',f:money,r:1,w:120}],SD,{limit:31,def:{k:'d',asc:false},total:st});
   const TD=days.map(d=>{const o=N[d];return {d,ho:o.tth,mcn:o.ttm,l:o.ttl,v:o.ttv,x:o.tt-o.ttl-o.ttv,tot:o.tt}});
   h+=table('rp-tt','TikTok · PFM theo ngày',`Live / Video · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},{k:'ho',l:'HO',f:money,r:1,w:110},{k:'mcn',l:'MCN',f:money,r:1,w:110},{k:'l',l:'Live',f:money,r:1,w:110},{k:'v',l:'Video',f:money,r:1,w:110},{k:'x',l:'Khác',f:money,r:1,w:100},{k:'tot',l:'Tổng',f:money,r:1,w:120}],TD,{limit:31,def:{k:'d',asc:false},total:{ho:m.tth,mcn:m.ttm,l:m.ttl,v:m.ttv,x:m.tt-m.ttl-m.ttv,tot:m.tt}});
+  /* số của tab này cho job Zalo (hannah-olala-kpi-report/scripts/ezs-shots.mjs --report → build_from_ezs.py dựng trang KPI layout cũ) */
+  {const TC={};for(const [arr,k] of [[D.tt.gl,'l'],[D.tt.video,'v'],[D.tt.oth,'x']])for(const r of arr)if(r.d>=f&&r.d<=R){const o=TC[r.d+'|'+r.cr]=TC[r.d+'|'+r.cr]||{d:r.d,cr:r.cr,ch:r.ch,l:0,v:0,x:0};o[k]+=r.g}
+   const wt=D.web.max>R?D.web.rows.filter(r=>r.ch==='web'&&r.d===D.web.max).reduce((a,r)=>a+r.g,0):null;
+   const strip=o=>{const x={...o};return x};
+   window.__RP={R,dn,dim,month:M,plan:{sp:P,tt:PT,fb:pF},m:strip(m),y:strip(y),ytd:strip(ytd),months:MS.map((x,i)=>({month:x,fb:MV[i].fb,tt:MV[i].tt,sp:MV[i].sp})),
+     days:days.map(d=>({d,fb:N[d].fb,tt:N[d].tt,sp:N[d].sp,live:N[d].mega+N[d].bau,vid:N[d].vid,sid:N[d].sid})),ids:idl.map(i=>[i,shNm(i)]),tiktok:Object.values(TC),today:wt==null?null:{d:D.web.max,fb:wt}}}
   return h+`<div class="info">Plan tháng: Shopee ${pS!=null?B(pS):'chưa có'}, TikTok ${pT!=null?B(pT):'chưa có'}, Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = live ngày đôi (12.12, 11.11…) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày). Shopee: HO = Hannaholala, Olala = Olala Team, MCN = hannahteam2 + hannahteam3.</div>`}
 function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   const sh=shTot(f,t),shp=shTot(pf,pt),tt=ttTot(f,t),ttp=ttTot(pf,pt),md=mdTot(f,t),mdp=mdTot(pf,pt);
