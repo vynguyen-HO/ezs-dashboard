@@ -354,11 +354,13 @@ function vReport(){
      if(days.some(DD)||(mo>0&&g>=0.5*mo))for(const d of days)MG.add(sid+'|'+d)}}
   const grp=sid=>sid==='hannahteam1'?'HO':sid==='olalamedia2'?'Olala':'MCN',isMega=(sid,d)=>DD(d)||MG.has(sid+'|'+d);
   const z=()=>({fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,tthl:0,tthv:0,ttml:0,ttmv:0,sp:0,mega:0,bau:0,vid:0,HO_m:0,HO_b:0,HO_v:0,Olala_m:0,Olala_b:0,Olala_v:0,MCN_m:0,MCN_b:0,MCN_v:0,sid:{},sl:{},sv:{}});
+  /* S0 = đầu năm, hoặc đầu tháng trước nếu sớm hơn (tháng 1 thì lấy cả T12 năm trước cho filter "Tháng trước" của trang KPI) */
+  const S0=[Y+'-01-01',addD(f,-1).slice(0,8)+'01'].sort()[0];
   const N={};const nb=k=>N[k]=N[k]||z();
   /* gom theo ngày một lần cho cả năm */
-  for(const r of D.web.rows)if(r.ch==='web'&&r.d>=Y&&r.d<=R)nb(r.d).fb+=r.g;
-  for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=Y&&r.d<=R){const o=nb(r.d),a=r.ch==='HO'?'tth':'ttm';o.tt+=r.g;if(key){o[key]+=r.g;o[a+(key==='ttl'?'l':'v')]+=r.g}o[a]+=r.g}
-  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv,G=grp(r.sid),mg=isMega(r.sid,r.d);o.sp+=g;o.vid+=r.gv;o[G+'_v']+=r.gv;if(mg){o.mega+=r.gl;o[G+'_m']+=r.gl}else{o.bau+=r.gl;o[G+'_b']+=r.gl}o.sid[r.sid]=(o.sid[r.sid]||0)+g;o.sl[r.sid]=(o.sl[r.sid]||0)+r.gl;o.sv[r.sid]=(o.sv[r.sid]||0)+r.gv}
+  for(const r of D.web.rows)if(r.ch==='web'&&r.d>=S0&&r.d<=R)nb(r.d).fb+=r.g;
+  for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=S0&&r.d<=R){const o=nb(r.d),a=r.ch==='HO'?'tth':'ttm';o.tt+=r.g;if(key){o[key]+=r.g;o[a+(key==='ttl'?'l':'v')]+=r.g}o[a]+=r.g}
+  for(const r of D.sh.rows)if(r.d>=S0&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv,G=grp(r.sid),mg=isMega(r.sid,r.d);o.sp+=g;o.vid+=r.gv;o[G+'_v']+=r.gv;if(mg){o.mega+=r.gl;o[G+'_m']+=r.gl}else{o.bau+=r.gl;o[G+'_b']+=r.gl}o.sid[r.sid]=(o.sid[r.sid]||0)+g;o.sl[r.sid]=(o.sl[r.sid]||0)+r.gl;o.sv[r.sid]=(o.sv[r.sid]||0)+r.gv}
   const sum=(a,b)=>{const s=z();for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(typeof s[k]==='number')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
   const m=sum(f,R),y=sum(R,R),ytd=sum(Y+'-01-01',R);
   const P=(D.sh.plan||{})[M]||{},PT=(D.tt.plan||{})[M]||{},pF=((D.web.plan||{})[M]||{})['Tổng'];
@@ -390,7 +392,7 @@ function vReport(){
     ${[['Facebook',ytd.fb],['TikTok',ytd.tt],['Shopee',ytd.sp]].map(([l,v])=>sub(l,B(v),pct(div(v,ytd.tot)))).join('')}${sub('· Live Mega (Shopee)',B(ytd.mega),pct(div(ytd.mega,ytd.tot)))}${sub('<b>TOTAL</b>','<b>'+B(ytd.tot)+'</b>','100%')}</div></div>`;
   plot('rp-month',barCfg(MS.map(x=>'T'+(+x.slice(5))),[{label:'Facebook',data:MV.map(o=>o.fb),backgroundColor:C.web,borderRadius:3},{label:'TikTok',data:MV.map(o=>o.tt),backgroundColor:C.tiktok,borderRadius:3},{label:'Shopee',data:MV.map(o=>o.sp),backgroundColor:C.shopee,borderRadius:3}]));
   /* PFM theo ngày */
-  const days=Object.keys(N).filter(d=>d>=f&&d<=R).sort();
+  const days=Object.keys(N).filter(d=>d>=f&&d<=R).sort(),daysAll=Object.keys(N).filter(d=>d>=S0&&d<=R).sort();
   h+=`<div class="chart-grid wide">${chartCard('rp-day','GMV theo ngày · 3 kênh',`${fd(f)} – ${fd(R)}`,true)}<div class="chart-card"><h3>Hôm qua ${fd(R)}</h3><p class="sub">so với trung bình ngày MTD</p>
     ${[['Facebook','fb'],['TikTok','tt'],['Shopee','sp'],['Tổng','tot']].map(([l,k])=>{const yv=k==='tot'?y.tot:y[k],av=(k==='tot'?m.tot:m[k])/dn;return sub(l,B(yv),'TB/ngày '+B(av))}).join('')}</div></div>`;
   plot('rp-day',barCfg(days.map(fd),[{label:'Facebook',data:days.map(d=>N[d].fb),backgroundColor:C.web,borderRadius:3},{label:'TikTok',data:days.map(d=>N[d].tt),backgroundColor:C.tiktok,borderRadius:3},{label:'Shopee',data:days.map(d=>N[d].sp),backgroundColor:C.shopee,borderRadius:3}]));
@@ -400,11 +402,11 @@ function vReport(){
   const TD=days.map(d=>{const o=N[d];return {d,ho:o.tth,mcn:o.ttm,l:o.ttl,v:o.ttv,x:o.tt-o.ttl-o.ttv,tot:o.tt}});
   h+=table('rp-tt','TikTok · PFM theo ngày',`Live / Video · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},{k:'ho',l:'HO',f:money,r:1,w:110},{k:'mcn',l:'MCN',f:money,r:1,w:110},{k:'l',l:'Live',f:money,r:1,w:110},{k:'v',l:'Video',f:money,r:1,w:110},{k:'x',l:'Khác',f:money,r:1,w:100},{k:'tot',l:'Tổng',f:money,r:1,w:120}],TD,{limit:31,def:{k:'d',asc:false},total:{ho:m.tth,mcn:m.ttm,l:m.ttl,v:m.ttv,x:m.tt-m.ttl-m.ttv,tot:m.tt}});
   /* số của tab này cho job Zalo (hannah-olala-kpi-report/scripts/ezs-shots.mjs --report → build_from_ezs.py dựng trang KPI layout cũ) */
-  {const TC={};for(const [arr,k] of [[D.tt.gl,'l'],[D.tt.video,'v'],[D.tt.oth,'x']])for(const r of arr)if(r.d>=f&&r.d<=R){const o=TC[r.d+'|'+r.cr]=TC[r.d+'|'+r.cr]||{d:r.d,cr:r.cr,ch:r.ch,l:0,v:0,x:0};o[k]+=r.g}
+  {const TC={};for(const [arr,k] of [[D.tt.gl,'l'],[D.tt.video,'v'],[D.tt.oth,'x']])for(const r of arr)if(r.d>=S0&&r.d<=R){const o=TC[r.d+'|'+r.cr]=TC[r.d+'|'+r.cr]||{d:r.d,cr:r.cr,ch:r.ch,l:0,v:0,x:0};o[k]+=r.g}
    const wt=D.web.max>R?D.web.rows.filter(r=>r.ch==='web'&&r.d===D.web.max).reduce((a,r)=>a+r.g,0):null;
    const strip=o=>{const x={...o};return x};
    window.__RP={R,dn,dim,month:M,plan:{sp:P,tt:PT,fb:pF},m:strip(m),y:strip(y),ytd:strip(ytd),months:MS.map((x,i)=>({month:x,fb:MV[i].fb,tt:MV[i].tt,sp:MV[i].sp})),
-     days:days.map(d=>({d,fb:N[d].fb,tt:N[d].tt,sp:N[d].sp,live:N[d].mega+N[d].bau,vid:N[d].vid,sid:N[d].sid,sl:N[d].sl,sv:N[d].sv})),ids:idl.map(i=>[i,shNm(i)]),tiktok:Object.values(TC),today:wt==null?null:{d:D.web.max,fb:wt}}}
+     days:daysAll.map(d=>({d,fb:N[d].fb,tt:N[d].tt,sp:N[d].sp,live:N[d].mega+N[d].bau,vid:N[d].vid,sid:N[d].sid,sl:N[d].sl,sv:N[d].sv})),ids:idl.map(i=>[i,shNm(i)]),tiktok:Object.values(TC),today:wt==null?null:{d:D.web.max,fb:wt}}}
   return h+`<div class="info">Plan tháng: Shopee ${pS!=null?B(pS):'chưa có'}, TikTok ${pT!=null?B(pT):'chưa có'}, Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = live ngày đôi (12.12, 11.11…) và mọi ngày của phiên megalive kéo dài nhiều ngày có chứa ngày đôi (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày). Shopee: HO = Hannaholala, Olala = Olala Team, MCN = hannahteam2 + hannahteam3.</div>`}
 function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   const sh=shTot(f,t),shp=shTot(pf,pt),tt=ttTot(f,t),ttp=ttTot(pf,pt),md=mdTot(f,t),mdp=mdTot(pf,pt);
