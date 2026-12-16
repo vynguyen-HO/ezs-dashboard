@@ -17,6 +17,8 @@
   "shopee/data/aff_src_daily.csv": "shopee",
   "shopee/data/live_overview_daily.csv": "shopee",
   "shopee/data/live_gap_alloc.csv": "shopee",
+  "shopee/data/buyer_ratio.csv": "shopee",
+  "shopee/data/video_overview_daily.csv": "shopee",
   "tiktok/data/live_sessions.csv": "tiktok",
   "tiktok/data/video_daily.csv": "tiktok",
   "tiktok/data/product_daily.csv": "tiktok",
