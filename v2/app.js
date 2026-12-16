@@ -52,6 +52,8 @@ const SHID={HO:'hannahteam1',HT:'olalamedia2'},shId=a=>SHID[a]||a||'hannahteam1'
 /* tên kênh hiển thị (BOD report): hannahteam1 = Hannaholala, olalamedia2 = Olala Team */
 const SHNM={hannahteam1:'Hannaholala',olalamedia2:'Olala Team'},shNm=i=>SHNM[i]||i;
 const D={},ST={};
+/* plan theo tháng (shopee|tiktok|website/data/plan.csv: month,line,plan) -> {month:{line:plan}} */
+const planOf=r=>{const P={};for(const x of r){(P[x.month]=P[x.month]||{})[x.line]=+x.plan||0}return P};
 const LOAD={
   sh:async()=>{const [sku,items,aff,afs,ovw,gal,brt,vov]=await Promise.all([csv('shopee/data/sku_daily.csv'),csv('shopee/data/items.csv'),csv('shopee/data/aff_brand_daily.csv'),csv('shopee/data/aff_src_daily.csv').catch(()=>[]),csv('shopee/data/live_overview_daily.csv').catch(()=>[]),csv('shopee/data/live_gap_alloc.csv').catch(()=>[]),csv('shopee/data/buyer_ratio.csv').catch(()=>[]),csv('shopee/data/video_overview_daily.csv').catch(()=>[])]);
     /* GMV Buyer = "Thành tiền" buyer thực trả (sau voucher, xu, hỗ trợ vận chuyển) = GMV Seller (Creator Center) × tỷ lệ của SKU trong tháng
@@ -100,7 +102,8 @@ const LOAD={
       const w=days.map(x=>AL[x+'|'+sid]||0),W=w.reduce((a,b)=>a+b,0);if(!W)continue;const sh=w.map(x=>x/W);
       for(const x of rows.filter(y=>y.d===r.date&&y.sid===sid&&(y.gl>0||y.gls>0))){for(let i=1;i<days.length;i++)if(sh[i])rows.push({...x,d:days[i],gl:x.gl*sh[i],gv:0,gls:x.gls*sh[i],gvs:0,o:x.o*sh[i],lp:x.lp*sh[i],sp:1});x.gl*=sh[0];x.gls*=sh[0];x.o*=sh[0];x.lp*=sh[0]}
       spread.push([sid,days,+r.placed||0])}
-    return {rows,aff:affR,affS,srcMin,gaps,vgaps,spread,items:I,max:mx}},
+    const plan=planOf(await csv('shopee/data/plan.csv').catch(()=>[]));
+    return {rows,aff:affR,affS,srcMin,gaps,vgaps,spread,plan,items:I,max:mx}},
   tt:async()=>{const [ls,vd,cd]=await Promise.all([csv('tiktok/data/live_sessions.csv'),csv('tiktok/data/video_daily.csv').catch(()=>[]),csv('tiktok/data/creator_daily.csv').catch(()=>[])]);
     const live=ls.map(r=>({d:r.date,ch:r.channel,cr:r.creator,ti:r.title,g:+r.gmv||0,o:+r.sku_orders||0,c:+r.customers||0,v:+r.viewers||0,du:+r.duration_min||0}));
     const vid=vd.map(r=>({d:r.date,ch:r.channel,cr:r.creator,g:+r.gmv||0}));
@@ -114,14 +117,16 @@ const LOAD={
       if(l)gl.push({...b,g:l});if(v)video.push({...b,g:v});if(g-l-v)oth.push({...b,g:g-l-v})}
     for(const r of live)if(out(r.d))gl.push({d:r.d,ch:r.ch,cr:r.cr,g:r.g});
     for(const r of vid)if(out(r.d))video.push(r);
-    return {live,gl,video,oth,cdMin,cdMax,max:[...live,...vid].reduce((a,r)=>r.d>a?r.d:a,'')}},
+    const plan=planOf(await csv('tiktok/data/plan.csv').catch(()=>[]));
+    return {live,gl,video,oth,cdMin,cdMax,plan,max:[...live,...vid].reduce((a,r)=>r.d>a?r.d:a,'')}},
   web:async()=>{const [dl,sk,it,bc]=await Promise.all([csv('website/data/web_daily.csv'),csv('website/data/web_sku_daily.csv'),csv('website/data/web_items.csv').catch(()=>[]),csv('website/data/brand_cancel_avg.csv').catch(()=>[])]);
     /* cancel trung bình theo brand của Scom (sheet FB.JT, 1 − NMV / HRV GMV, T1–T8/2026); bỏ tiền tố "TOTAL " để khớp tên brand */
     const canc={};let cg=0,cn=0;bc.forEach(r=>{const g=+r.hrv_gmv||0,n=+r.nmv||0;cg+=g;cn+=n;if(g)canc[bk(String(r.brand).replace(/^TOTAL\s+/i,''))]=1-n/g});const cancAvg=cg?1-cn/cg:null;
     const rows=dl.map(r=>({d:r.date,ch:r.channel,o:+r.orders||0,q:+r.qty||0,g:+r.gmv||0,co:+r.cancel_orders||0,cg:+r.cancel_gmv||0}));
     const sku=sk.map(r=>{const b=r.brand||'Chưa xác định';return {pf:'wb',d:r.date,ch:r.channel,id:r.sku,b,k:bk(b),camp:r.camp||'–',o:+r.orders||0,q:+r.qty||0,g:+r.gmv||0,co:+r.cancel_orders||0,cg:+r.cancel_gmv||0}});
     const items={};it.forEach(r=>items[r.sku]=r.name);
-    return {rows,sku,items,canc,cancAvg,min:rows.reduce((a,r)=>!a||r.d<a?r.d:a,''),max:rows.reduce((a,r)=>r.d>a?r.d:a,'')}},
+    const plan=planOf(await csv('website/data/plan.csv').catch(()=>[]));
+    return {rows,sku,items,canc,cancAvg,plan,min:rows.reduce((a,r)=>!a||r.d<a?r.d:a,''),max:rows.reduce((a,r)=>r.d>a?r.d:a,'')}},
   ttp:async()=>{const [pd,pr,nm]=await Promise.all([csv('tiktok/data/product_daily.csv'),csv('tiktok/data/products.csv'),csv('tiktok/data/shop_nmv_monthly.csv').catch(()=>[])]);
     const P={};pr.forEach(r=>P[r.product_id]=r);
     /* NMV TikTok: tỷ lệ NMV/GMV của shop trong tháng (sheet PFM, tools/tiktok/nmv.py); shop thiếu dùng tỷ lệ chung của tháng; tháng chưa có thì null */
@@ -333,6 +338,58 @@ function chCard(o){return `<div class="ch-card ${o.cls}" ${o.go?`data-go="${o.go
   ${o.na?`<div class="ch-na">${o.na}</div>`:`<div class="ch-gmv">${o.val}</div>${o.delta}
   <div class="ch-share"><i style="width:${Math.min(100,(o.share||0)*100)}%"></i></div><div class="kpi-sub">${pct(o.share)} GMV tổng</div>
   <div class="ch-body">${o.lines.join('')}</div>`}</div>`}
+/* ===== Report daily (BOD): 3 kênh Facebook (Hannaholala.com) · TikTok · Shopee, MTD so với plan, hôm qua, YTD, trend tháng, PFM theo ngày.
+   Ngày báo cáo = ngày gần nhất cả Shopee và TikTok đã có số (không theo bộ lọc thời gian). Shopee = GMV Buyer (tiền khách thực trả, ước tính);
+   Live Mega = các phiên live kéo dài nhiều ngày (megalive), Live BAU = live còn lại. Plan: shopee|tiktok|website/data/plan.csv. */
+function vReport(){
+  let h=secHead('📋 Report daily','BOD · 3 kênh');
+  if(!ready('sh','tt','web'))return h+waitBox('sh','tt','web');
+  const R=[D.sh.max,D.tt.max].sort()[0],M=R.slice(0,7),f=M+'-01',Y=R.slice(0,4),dn=+R.slice(8,10),dim=new Date(Date.UTC(+Y,+R.slice(5,7),0)).getUTCDate();
+  if(pfOn())h+=`<div class="warnbox">Report daily luôn tính toàn bộ, không theo bộ lọc brand / sản phẩm đang chọn.</div>`;
+  const MG=new Set();for(const [sid,days] of D.sh.spread||[])for(const d of days)MG.add(sid+'|'+d);
+  const N={};const nb=k=>N[k]=N[k]||{fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,sp:0,mega:0,bau:0,vid:0,sid:{}};
+  /* gom theo ngày một lần cho cả năm */
+  for(const r of D.web.rows)if(r.ch==='web'&&r.d>=Y&&r.d<=R)nb(r.d).fb+=r.g;
+  for(const [arr,key] of [[D.tt.gl,'ttl'],[D.tt.video,'ttv'],[D.tt.oth,null]])for(const r of arr)if(r.d>=Y&&r.d<=R){const o=nb(r.d);o.tt+=r.g;if(key)o[key]+=r.g;o[r.ch==='HO'?'tth':'ttm']+=r.g}
+  for(const r of D.sh.rows)if(r.d>=Y&&r.d<=R){const o=nb(r.d),g=r.gl+r.gv;o.sp+=g;o.vid+=r.gv;if(MG.has(r.sid+'|'+r.d))o.mega+=r.gl;else o.bau+=r.gl;o.sid[r.sid]=(o.sid[r.sid]||0)+g}
+  const sum=(a,b)=>{const s={fb:0,tt:0,ttl:0,ttv:0,tth:0,ttm:0,sp:0,mega:0,bau:0,vid:0,sid:{}};for(const d in N)if(d>=a&&d<=b){const o=N[d];for(const k in s)if(k!=='sid')s[k]+=o[k];for(const i in o.sid)s.sid[i]=(s.sid[i]||0)+o.sid[i]}s.tot=s.fb+s.tt+s.sp;return s};
+  const m=sum(f,R),y=sum(R,R),ytd=sum(Y+'-01-01',R);
+  const P=(D.sh.plan||{})[M]||{},pT=((D.tt.plan||{})[M]||{})['Tổng'],pF=((D.web.plan||{})[M]||{})['Tổng'];
+  const pS=['Live Mega','Live BAU','Video'].some(k=>P[k]!=null)?(P['Live Mega']||0)+(P['Live BAU']||0)+(P['Video']||0):null,pAll=[pF,pT,pS].every(x=>x!=null)?pF+pT+pS:null;
+  const rr=(v,p)=>p?v/(p*dn/dim):null,ofp=(v,p)=>p?v/p:null,B=v=>money(v);
+  const gauge=(v,p)=>p?`<div class="ch-share"><i style="width:${Math.min(100,v/p*100)}%"></i></div><div class="kpi-sub">${pct(ofp(v,p))} plan ${B(p)} · runrate ${pct(rr(v,p))}</div>`:'<div class="kpi-sub">Chưa có plan tháng này</div>';
+  h+=`<div class="info" style="margin:0 0 10px">Tháng ${+M.slice(5)} · số tới <b>${fdy(R)}</b> (${dn}/${dim} ngày). Facebook = Hannaholala.com (Haravan); TikTok = Partner Center (Live + Video + khác); Shopee = GMV Buyer, tiền khách thực trả sau voucher, xu (ước tính từ Creator Center × tỷ lệ Affiliate). Runrate = MTD ÷ (plan × ${dn}/${dim}).</div>`;
+  h+=`<div class="kpi-grid">${[
+    kpi('Hôm qua · '+fd(R),B(y.tot),'pink',null,`FB ${B(y.fb)} · TT ${B(y.tt)} · SP ${B(y.sp)}`),
+    kpi(`Tổng GMV tháng ${+M.slice(5)} (01–${String(dn).padStart(2,'0')}) · 3 kênh`,B(m.tot),'green',gauge(m.tot,pAll)),
+    kpi('Shopee MTD',B(m.sp),'shopee',gauge(m.sp,pS),`Live ${B(m.mega+m.bau)} (${pct(div(m.mega+m.bau,m.sp))}) · Video ${B(m.vid)} (${pct(div(m.vid,m.sp))})`),
+    kpi('TikTok MTD',B(m.tt),'tiktok',gauge(m.tt,pT),`Live ${B(m.ttl)} (${pct(div(m.ttl,m.tt))}) · Video ${B(m.ttv)} (${pct(div(m.ttv,m.tt))})${m.tt-m.ttl-m.ttv>1e6?' · Khác '+B(m.tt-m.ttl-m.ttv):''}`),
+    kpi('Facebook MTD',B(m.fb),'web',gauge(m.fb,pF),'Hannaholala.com')].join('')}</div>`;
+  /* bảng tóm tắt */
+  const row=(name,mv,yv,p,cls)=>({name,mv,yv,p,pp:ofp(mv,p),rr:rr(mv,p),cls});
+  const SR=[row('Facebook (Hannaholala.com)',m.fb,y.fb,pF),row('TikTok',m.tt,y.tt,pT),row('Shopee',m.sp,y.sp,pS),
+    row('· Live Mega',m.mega,y.mega,P['Live Mega'],'sub'),row('· Live BAU',m.bau,y.bau,P['Live BAU'],'sub'),row('· Video',m.vid,y.vid,P['Video'],'sub')];
+  const pc=v=>v==null?'–':`<span style="color:${v>=1?'var(--green,#34a853)':v>=.85?'#f9ab00':'#e94235'}">${pct(v)}</span>`;
+  h+=`<div class="table-wrap"><h3><span>Bảng tóm tắt</span><small>MTD ${fd(f)} – ${fd(R)} · Yesterday ${fd(R)}</small></h3><div class="tscroll"><table><thead><tr><th>Kênh</th><th class="r">MTD</th><th class="r">Yesterday</th><th class="r">Target</th><th class="r">% Target</th><th class="r">Runrate %</th></tr></thead><tbody>
+    ${SR.map(o=>`<tr${o.cls?' style="color:var(--text-2)"':''}><td class="name">${o.name}</td><td class="r">${B(o.mv)}</td><td class="r">${B(o.yv)}</td><td class="r">${o.p!=null?B(o.p):'–'}</td><td class="r">${o.p?pct(o.pp):'–'}</td><td class="r">${pc(o.rr)}</td></tr>`).join('')}
+    <tr class="tr-total"><td>TOTAL</td><td class="r">${B(m.tot)}</td><td class="r">${B(y.tot)}</td><td class="r">${pAll!=null?B(pAll):'–'}</td><td class="r">${pAll?pct(ofp(m.tot,pAll)):'–'}</td><td class="r">${pc(rr(m.tot,pAll))}</td></tr></tbody></table></div></div>`;
+  /* YTD + trend tháng */
+  const MS=[];for(let i=1;i<=+R.slice(5,7);i++)MS.push(Y+'-'+String(i).padStart(2,'0'));
+  const MV=MS.map(x=>sum(x+'-01',x+'-31'));
+  h+=`<div class="chart-grid wide">${chartCard('rp-month','Trend GMV theo tháng',`${Y} · Facebook + TikTok + Shopee${'' } · T${+M.slice(5)} tới ${fd(R)}`,true)}<div class="chart-card"><h3>GMV YTD ${Y}</h3><p class="sub">01/01 – ${fd(R)}</p>
+    ${[['Facebook',ytd.fb],['TikTok',ytd.tt],['Shopee',ytd.sp]].map(([l,v])=>sub(l,B(v),pct(div(v,ytd.tot)))).join('')}${sub('· Live Mega (Shopee)',B(ytd.mega),pct(div(ytd.mega,ytd.tot)))}${sub('<b>TOTAL</b>','<b>'+B(ytd.tot)+'</b>','100%')}</div></div>`;
+  plot('rp-month',barCfg(MS.map(x=>'T'+(+x.slice(5))),[{label:'Facebook',data:MV.map(o=>o.fb),backgroundColor:C.web,borderRadius:3},{label:'TikTok',data:MV.map(o=>o.tt),backgroundColor:C.tiktok,borderRadius:3},{label:'Shopee',data:MV.map(o=>o.sp),backgroundColor:C.shopee,borderRadius:3}]));
+  /* PFM theo ngày */
+  const days=Object.keys(N).filter(d=>d>=f&&d<=R).sort();
+  h+=`<div class="chart-grid wide">${chartCard('rp-day','GMV theo ngày · 3 kênh',`${fd(f)} – ${fd(R)}`,true)}<div class="chart-card"><h3>Hôm qua ${fd(R)}</h3><p class="sub">so với trung bình ngày MTD</p>
+    ${[['Facebook','fb'],['TikTok','tt'],['Shopee','sp'],['Tổng','tot']].map(([l,k])=>{const yv=k==='tot'?y.tot:y[k],av=(k==='tot'?m.tot:m[k])/dn;return sub(l,B(yv),'TB/ngày '+B(av))}).join('')}</div></div>`;
+  plot('rp-day',barCfg(days.map(fd),[{label:'Facebook',data:days.map(d=>N[d].fb),backgroundColor:C.web,borderRadius:3},{label:'TikTok',data:days.map(d=>N[d].tt),backgroundColor:C.tiktok,borderRadius:3},{label:'Shopee',data:days.map(d=>N[d].sp),backgroundColor:C.shopee,borderRadius:3}]));
+  const idl=shIds().map(([i])=>i);
+  const SD=days.map(d=>{const o=N[d],x={d,live:o.mega+o.bau,vid:o.vid,tot:o.sp};for(const i of idl)x[i]=o.sid[i]||0;return x}),st={live:m.mega+m.bau,vid:m.vid,tot:m.sp};for(const i of idl)st[i]=m.sid[i]||0;
+  h+=table('rp-sh','Shopee · PFM theo ngày từng kênh',`GMV Buyer (ước tính) · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},...idl.map(i=>({k:i,l:esc(shNm(i)),f:money,r:1,w:120})),{k:'live',l:'Live',f:money,r:1,w:110},{k:'vid',l:'Video',f:money,r:1,w:110},{k:'tot',l:'Tổng',f:money,r:1,w:120}],SD,{limit:31,def:{k:'d',asc:false},total:st});
+  const TD=days.map(d=>{const o=N[d];return {d,ho:o.tth,mcn:o.ttm,l:o.ttl,v:o.ttv,x:o.tt-o.ttl-o.ttv,tot:o.tt}});
+  h+=table('rp-tt','TikTok · PFM theo ngày',`Live / Video · ${days.length} ngày`,[{k:'d',l:'Ngày',f:fd,w:90},{k:'ho',l:'HO',f:money,r:1,w:110},{k:'mcn',l:'MCN',f:money,r:1,w:110},{k:'l',l:'Live',f:money,r:1,w:110},{k:'v',l:'Video',f:money,r:1,w:110},{k:'x',l:'Khác',f:money,r:1,w:100},{k:'tot',l:'Tổng',f:money,r:1,w:120}],TD,{limit:31,def:{k:'d',asc:false},total:{ho:m.tth,mcn:m.ttm,l:m.ttl,v:m.ttv,x:m.tt-m.ttl-m.ttv,tot:m.tt}});
+  return h+`<div class="info">Plan tháng: Shopee ${P['Live Mega']!=null?`Live Mega ${B(P['Live Mega'])} · Live BAU ${B(P['Live BAU'])} · Video ${B(P['Video'])}`:'chưa có'}; TikTok ${pT!=null?B(pT):'chưa có'}; Facebook ${pF!=null?B(pF):'chưa có'} (sửa ở shopee|tiktok|website/data/plan.csv). Live Mega = phiên live kéo dài nhiều ngày (Creator Center ghi cả phiên vào ngày bắt đầu, đã chia lại theo ngày).</div>`}
 function vOverview(){const [f,t]=[S.f,S.t],[pf,pt]=prevRange(f,t);let h='';
   const sh=shTot(f,t),shp=shTot(pf,pt),tt=ttTot(f,t),ttp=ttTot(pf,pt),md=mdTot(f,t),mdp=mdTot(pf,pt);
   const wb=webTot(f,t),wbp=webTot(pf,pt),hasWeb=ready('web');
@@ -1016,18 +1073,18 @@ function pnlTemplate(){const cfg=D.pnl&&D.pnl.cfg;if(!cfg)return;const m=S.t.sli
   const L=[['month','channel','item','amount','note']];for(const [c] of PCH)L.push([m,c,'gio_live','','giờ live trong tháng']);
   for(const [k,l] of cfg.direct)for(const [c] of PCH)L.push([m,c,k,'',l]);for(const [k,l] of cfg.ops)L.push([m,'chung',k,'',l]);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+L.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=`pnl_costs_${m}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-const NAV=[['Tổng quan',[['overview','📊','Tổng quan']]],['By Channel',[['shopee',ICON.shopee,'Shopee','Live + Video'],['tiktok',ICON.tiktok,'TikTok','HO + MCN'],['web',ICON.web,'Hannaholala.com','Web'],['media','📣','Media','Ads'],['prmkt','📱','Pr_MKT']]],['Analytics',[['brand','🏷️','By Brand'],['product','📦','By Product'],['deal','⚖️','Deal Compare','3 kênh'],['crm','🤝','CRM Brand','mini']]],['Finance',[['pnl','💰','PnL team Biz','FB · TT · SP'],['finmeta','🧾','Invoice Meta Ads'],['fintt','🧾','Invoice TikTok'],['finsp','💱','Transaction Shopee']]],['Quản trị',[['users','👥','Users']]]];
-const VIEWS={pnl:vPnl,users:()=>'<div id="usersBox" class="loading">Đang tải danh sách…</div>',finmeta:vFin,fintt:vFin,finsp:vFin,deal:vDeal,overview:vOverview,shopee:vShopee,tiktok:vTiktok,web:vWeb,media:vMedia,prmkt:vPrmkt,brand:vBrand,product:vProduct,crm:vCrm};
-const TITLES={pnl:'PnL team Biz',users:'Users · phân quyền',finmeta:'Invoice Meta Ads',fintt:'Invoice TikTok',finsp:'Transaction Shopee',deal:'Deal Compare 3 kênh',overview:'Tổng quan',shopee:'Shopee',tiktok:'TikTok',web:'Hannaholala.com',media:'Media',prmkt:'Pr_MKT',brand:'By Brand',product:'By Product',crm:'CRM Brand'};
-const NEED={pnl:['pnl','sh','ttp','web','md','tt'],users:[],finmeta:['fin'],fintt:['fin'],finsp:['fin'],deal:[],overview:['sh','tt','web','md','pr','ttp'],shopee:['sh','ttp','web'],tiktok:['tt','ttp','web'],web:['web','sh','ttp'],media:['md'],prmkt:['pr'],brand:['sh','ttp','web','tt'],product:['sh','ttp','web'],crm:['sh','ttp','web']};
+const NAV=[['Tổng quan',[['overview','📊','Tổng quan'],['report','📋','Report daily','BOD']]],['By Channel',[['shopee',ICON.shopee,'Shopee','Live + Video'],['tiktok',ICON.tiktok,'TikTok','HO + MCN'],['web',ICON.web,'Hannaholala.com','Web'],['media','📣','Media','Ads'],['prmkt','📱','Pr_MKT']]],['Analytics',[['brand','🏷️','By Brand'],['product','📦','By Product'],['deal','⚖️','Deal Compare','3 kênh'],['crm','🤝','CRM Brand','mini']]],['Finance',[['pnl','💰','PnL team Biz','FB · TT · SP'],['finmeta','🧾','Invoice Meta Ads'],['fintt','🧾','Invoice TikTok'],['finsp','💱','Transaction Shopee']]],['Quản trị',[['users','👥','Users']]]];
+const VIEWS={report:vReport,pnl:vPnl,users:()=>'<div id="usersBox" class="loading">Đang tải danh sách…</div>',finmeta:vFin,fintt:vFin,finsp:vFin,deal:vDeal,overview:vOverview,shopee:vShopee,tiktok:vTiktok,web:vWeb,media:vMedia,prmkt:vPrmkt,brand:vBrand,product:vProduct,crm:vCrm};
+const TITLES={report:'Report daily',pnl:'PnL team Biz',users:'Users · phân quyền',finmeta:'Invoice Meta Ads',fintt:'Invoice TikTok',finsp:'Transaction Shopee',deal:'Deal Compare 3 kênh',overview:'Tổng quan',shopee:'Shopee',tiktok:'TikTok',web:'Hannaholala.com',media:'Media',prmkt:'Pr_MKT',brand:'By Brand',product:'By Product',crm:'CRM Brand'};
+const NEED={report:['sh','tt','web'],pnl:['pnl','sh','ttp','web','md','tt'],users:[],finmeta:['fin'],fintt:['fin'],finsp:['fin'],deal:[],overview:['sh','tt','web','md','pr','ttp'],shopee:['sh','ttp','web'],tiktok:['tt','ttp','web'],web:['web','sh','ttp'],media:['md'],prmkt:['pr'],brand:['sh','ttp','web','tt'],product:['sh','ttp','web'],crm:['sh','ttp','web']};
 for(const v of ['overview','shopee','tiktok','web','product','brand','crm'])NEED[v].push('cat');
 const BRAND_VIEWS=['overview','shopee','tiktok','web','product','brand','crm'];
 /* quyền xem theo kênh (crypt.js) */
-const VCH={pnl:['finance'],overview:['shopee','tiktok','website','media','prmkt'],shopee:['shopee'],tiktok:['tiktok'],web:['website'],media:['media'],prmkt:['prmkt'],finmeta:['finance'],fintt:['finance'],finsp:['finance'],deal:['deal'],
+const VCH={report:['shopee','tiktok','website'],pnl:['finance'],overview:['shopee','tiktok','website','media','prmkt'],shopee:['shopee'],tiktok:['tiktok'],web:['website'],media:['media'],prmkt:['prmkt'],finmeta:['finance'],fintt:['finance'],finsp:['finance'],deal:['deal'],
   brand:['shopee','tiktok','website'],product:['shopee','tiktok','website'],crm:['shopee','tiktok','website']};
 /* By Brand / By Product / CRM: cần thêm quyền 'analytics' (chỉ là quyền xem, số vẫn giới hạn theo kênh có khoá) */
 const VPERM={brand:'analytics',product:'analytics',crm:'analytics'};
-const canSee=v=>v==='users'?EZ.isAdmin():(!VPERM[v]||EZ.perm(VPERM[v]))&&(VCH[v]||[]).some(EZ.has);
+const canSee=v=>v==='users'?EZ.isAdmin():v==='report'?VCH.report.every(EZ.has):(!VPERM[v]||EZ.perm(VPERM[v]))&&(VCH[v]||[]).some(EZ.has);
 let dealHTML=null;
 async function loadDeal(){const f=$('#dealFrame');if(!f)return;
   try{if(!dealHTML)dealHTML=(await EZ.text('deal/index.html')).replace(/<head>/i,'<head><base href="'+new URL('../deal/',location.href).href+'">');
