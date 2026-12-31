@@ -1011,7 +1011,7 @@ function finExport(){const E=window.__finExp;if(!E)return;const q=v=>{v=String(v
    Chi phí: Ads lấy tự động từ Media (Meta → FB, TikTok → TikTok, Shopee → Shopee); còn lại các team nhập ở 2 Google Sheet (tools/finance/pnl_from_sheet.py → finance/data/pnl_costs.csv)
    (month,channel,item,amount,note; channel = fb | tiktok | shopee | chung | fb_tiktok (Facebook + TikTok, chia theo NMV 2 kênh); item gio_live = số giờ live của kênh trong tháng).
    Dòng 'chung' (người dùng chốt 31/12/2026): Facebook chịu theo tỷ trọng NMV, phần còn lại chia cho TikTok và Shopee theo giờ live
-   (tự động: tiktok/data/live_sessions.csv, shopee/data/live_sessions.csv, mọi kênh HO + MCN; gio_live nhập tay trên sheet thì thay số tự động).
+   (tự động: tiktok/data/live_sessions.csv, shopee/data/live_sessions.csv, mọi kênh HO + MCN; gio_live nhập tay trên sheet chỉ thay số tự động của Shopee; TikTok luôn dùng số tự động, người dùng chốt 31/12/2026).
    Tháng thiếu giờ live TikTok hoặc Shopee thì cả 3 kênh chia theo NMV.
    Kỳ không trọn tháng: chi phí nhập tay tính theo tỷ lệ số ngày (doanh thu và ads theo đúng ngày). */
 const PCH=[['fb','Facebook','#1877f2'],['tiktok','TikTok',C.tiktok],['shopee','Shopee',C.shopee]];
@@ -1029,7 +1029,7 @@ function pnlCalc(f,t){const P=D.pnl,cfg=P.cfg,DI=cfg.direct.map(x=>x[0]),OP=cfg.
   const O={};for(const [c] of PCH){const o=O[c]={nmv:0,rev:0,ads_md:0,hours:0};[...DI,...OP].forEach(k=>o[k]=0)}
   const months=[];
   for(const m of monthsIn(f,t)){const a=m+'-01'>f?m+'-01':f,b=mEnd(m)<t?mEnd(m):t,frac=(Math.round((dt(b)-dt(a))/864e5)+1)/mDays(m);
-    const rv=R[m]||z3(),ad=A[m]||z3(),rows=P.costs.filter(x=>x.m===m),MH={},H={...z3(),...LH[m]};rows.filter(x=>x.it==='gio_live').forEach(x=>MH[x.c]=(MH[x.c]||0)+x.v*frac);Object.assign(H,MH);
+    const rv=R[m]||z3(),ad=A[m]||z3(),rows=P.costs.filter(x=>x.m===m),MH={},H={...z3(),...LH[m]};rows.filter(x=>x.it==='gio_live').forEach(x=>MH[x.c]=(MH[x.c]||0)+x.v*frac);if(H.tiktok>0)delete MH.tiktok;Object.assign(H,MH);
     const sN=rv.fb+rv.tiktok+rv.shopee,hOk=sN>0&&H.tiktok>0&&H.shopee>0,wF=sN?rv.fb/sN:0,sH=H.tiktok+H.shopee;
     const w=Object.fromEntries(PCH.map(([c])=>[c,hOk?(c==='fb'?wF:(1-wF)*H[c]/sH):sN?rv[c]/sN:1/3]));
     const hasChung=rows.some(x=>x.c==='chung'&&x.it!=='gio_live');if(hasChung&&!hOk)warn.push(m);
@@ -1037,7 +1037,7 @@ function pnlCalc(f,t){const P=D.pnl,cfg=P.cfg,DI=cfg.direct.map(x=>x[0]),OP=cfg.
     for(const [c] of PCH){const o=O[c];o.nmv+=rv[c];o.rev+=rv[c]*(cfg.cms[c]||0);o.ads_md+=ad[c];o.hours+=H[c]||0}
     for(const x of rows){if(x.it==='gio_live')continue;let k=x.it;if(!DI.includes(k)&&!OP.includes(k)){unk.add(k);k=x.c==='chung'?'van_hanh_khac':'truc_tiep_khac'}
       const v=x.v*frac;man+=v;if(x.c==='chung')for(const [c] of PCH)O[c][k]+=v*w[c];else if(x.c==='fb_tiktok'){const s=rv.fb+rv.tiktok,q=s?rv.fb/s:.5;O.fb[k]+=v*q;O.tiktok[k]+=v*(1-q)}else if(O[x.c])O[x.c][k]+=v;else unk.add(x.c+'/'+x.it)}
-    months.push({m,frac,by:hOk?'NMV + giờ live':'NMV',w,H,hasCost:rows.some(x=>x.it!=='gio_live'),man,hSrc:MH.tiktok!=null||MH.shopee!=null?'nhập tay':'tự động',
+    months.push({m,frac,by:hOk?'NMV + giờ live':'NMV',w,H,hasCost:rows.some(x=>x.it!=='gio_live'),man,hSrc:`TikTok ${MH.tiktok!=null?'nhập tay':'tự động'}, Shopee ${MH.shopee!=null?'nhập tay':'tự động'}`,
       rev:PCH.reduce((s,[c])=>s+rv[c]*(cfg.cms[c]||0),0),nmv:sN,ads:ad.fb+ad.tiktok+ad.shopee})}
   const T={nmv:0,rev:0,ads_md:0,hours:0};[...DI,...OP].forEach(k=>T[k]=0);
   for(const [c] of PCH){const o=O[c];for(const k in T)T[k]+=o[k]}
@@ -1087,7 +1087,7 @@ function vPnl(){const [f,t]=[S.f,S.t];let h=secHead('💰 PnL team Biz','Theo th
     MR.map(r=>({...r,mg:div(r.ebt,r.rev)})),{limit:12,def:{k:'m',asc:false}});
   const SH=cfg.sheets||{},shLink=(k,l)=>SH[k]?`<a class="btn-dl" style="text-decoration:none;margin-right:8px" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(SH[k])}/edit">${l}</a>`:'';
   h+=`<div class="info-note"><b>Nhập chi phí:</b> điền vào Google Sheet, dashboard tự cập nhật nhiều lần trong ngày. Tiền ads Meta, TikTok, Shopee đã tự lấy từ Media, không nhập lại.
-    Giờ live TikTok và Shopee tự lấy từ dữ liệu phiên live, không cần nhập; nếu nhập trên sheet thì số nhập tay được dùng thay.
+    Giờ live TikTok và Shopee tự lấy từ dữ liệu phiên live, không cần nhập; TikTok luôn dùng số tự động (HO + MCN), Shopee nếu có nhập trên sheet thì dùng số nhập tay.
     <div style="margin-top:8px">${shLink('team','Sheet chi phí các team')}${shLink('vanhanh','Sheet nhân sự và vận hành')}</div></div>`;
   return h}
 const NAV=[['Tổng quan',[['overview','📊','Tổng quan'],['report','📋','Report daily','BOD']]],['By Channel',[['shopee',ICON.shopee,'Shopee','Live + Video'],['tiktok',ICON.tiktok,'TikTok','HO + MCN'],['web',ICON.web,'Hannaholala.com','Web'],['media','📣','Media','Ads'],['prmkt','📱','Pr_MKT']]],['Analytics',[['brand','🏷️','By Brand'],['product','📦','By Product'],['deal','⚖️','Deal Compare','3 kênh'],['crm','🤝','CRM Brand','mini']]],['Finance',[['pnl','💰','PnL team Biz','FB · TT · SP'],['finmeta','🧾','Invoice Meta Ads'],['fintt','🧾','Invoice TikTok'],['finsp','💱','Transaction Shopee']]],['Quản trị',[['users','👥','Users']]]];
