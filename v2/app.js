@@ -150,7 +150,7 @@ const LOAD={
   /* PnL: % hoa hồng + danh mục chi phí (pnl_config.json), chi phí nhập tay theo tháng (pnl_costs.csv) */
   pnl:async()=>{const [cfg,rows]=await Promise.all([json('finance/data/pnl_config.json'),csv('finance/data/pnl_costs.csv').catch(()=>[])]);
     if(!cfg||!cfg.cms)throw new Error('thiếu pnl_config');
-    const costs=rows.map(r=>({m:String(r.month||'').trim().slice(0,7),c:String(r.channel||'').trim().toLowerCase(),it:String(r.item||'').trim(),v:+String(r.amount||'').replace(/[^\d-]/g,'')||0})).filter(r=>/^\d{4}-\d{2}$/.test(r.m)&&r.it);
+    const costs=rows.map(r=>({m:String(r.month||'').trim().slice(0,7),c:String(r.channel||'').trim().toLowerCase(),it:String(r.item||'').trim(),v:+r.amount||0})).filter(r=>/^\d{4}-\d{2}$/.test(r.m)&&r.it);
     return {cfg,costs}},
   pr:async()=>{const [C,Vd,F,S2]=await Promise.all([json('pr-mkt/data/channels.json'),json('pr-mkt/data/videos.json'),json('pr-mkt/data/followers.json'),json('pr-mkt/data/status.json')]);
     const names={};C.forEach(c=>names[c.h]=c.d||c.h);const vids=[];
@@ -1009,7 +1009,7 @@ function finExport(){const E=window.__finExp;if(!E)return;const q=v=>{v=String(v
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvTxt],{type:'text/csv;charset=utf-8'}));a.download=`finance_${E.pf.toLowerCase()}_${E.f}_${E.t}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 /* ===== PnL team Biz: FB (= Hannaholala.com), TikTok, Shopee. MCN: doanh thu = NMV × % hoa hồng (finance/data/pnl_config.json), không chia cho creator.
    Chi phí: Ads lấy tự động từ Media (Meta → FB, TikTok → TikTok, Shopee → Shopee); còn lại các team nhập ở 2 Google Sheet (tools/finance/pnl_from_sheet.py → finance/data/pnl_costs.csv)
-   (month,channel,item,amount,note; channel = fb | tiktok | shopee | chung; item gio_live = số giờ live của kênh trong tháng).
+   (month,channel,item,amount,note; channel = fb | tiktok | shopee | chung | fb_tiktok (Facebook + TikTok, chia theo NMV 2 kênh); item gio_live = số giờ live của kênh trong tháng).
    Dòng 'chung' (người dùng chốt 31/12/2026): Facebook chịu theo tỷ trọng NMV, phần còn lại chia cho TikTok và Shopee theo giờ live
    (tự động: tiktok/data/live_sessions.csv, shopee/data/live_sessions.csv, mọi kênh HO + MCN; gio_live nhập tay trên sheet thì thay số tự động).
    Tháng thiếu giờ live TikTok hoặc Shopee thì cả 3 kênh chia theo NMV.
@@ -1036,8 +1036,8 @@ function pnlCalc(f,t){const P=D.pnl,cfg=P.cfg,DI=cfg.direct.map(x=>x[0]),OP=cfg.
     let man=0;
     for(const [c] of PCH){const o=O[c];o.nmv+=rv[c];o.rev+=rv[c]*(cfg.cms[c]||0);o.ads_md+=ad[c];o.hours+=H[c]||0}
     for(const x of rows){if(x.it==='gio_live')continue;let k=x.it;if(!DI.includes(k)&&!OP.includes(k)){unk.add(k);k=x.c==='chung'?'van_hanh_khac':'truc_tiep_khac'}
-      const v=x.v*frac;man+=v;if(x.c==='chung')for(const [c] of PCH)O[c][k]+=v*w[c];else if(O[x.c])O[x.c][k]+=v;else unk.add(x.c+'/'+x.it)}
-    months.push({m,frac,by:hOk?'NMV + giờ live':'NMV',w,H,hasCost:rows.some(x=>x.it!=='gio_live'),man,
+      const v=x.v*frac;man+=v;if(x.c==='chung')for(const [c] of PCH)O[c][k]+=v*w[c];else if(x.c==='fb_tiktok'){const s=rv.fb+rv.tiktok,q=s?rv.fb/s:.5;O.fb[k]+=v*q;O.tiktok[k]+=v*(1-q)}else if(O[x.c])O[x.c][k]+=v;else unk.add(x.c+'/'+x.it)}
+    months.push({m,frac,by:hOk?'NMV + giờ live':'NMV',w,H,hasCost:rows.some(x=>x.it!=='gio_live'),man,hSrc:MH.tiktok!=null||MH.shopee!=null?'nhập tay':'tự động',
       rev:PCH.reduce((s,[c])=>s+rv[c]*(cfg.cms[c]||0),0),nmv:sN,ads:ad.fb+ad.tiktok+ad.shopee})}
   const T={nmv:0,rev:0,ads_md:0,hours:0};[...DI,...OP].forEach(k=>T[k]=0);
   for(const [c] of PCH){const o=O[c];for(const k in T)T[k]+=o[k]}
@@ -1077,7 +1077,7 @@ function vPnl(){const [f,t]=[S.f,S.t];let h=secHead('💰 PnL team Biz','Theo th
     ${row('Biên LN / DT hoa hồng',o=>o.rev?o.ebt/o.rev:null,{fmt:pct,pctOf:false})}
     ${row('Thuế TNDN '+pct(cfg.tndn)+' (tính trên tổng)',o=>o===T?T.tax:null,{fmt:v=>v==null?'':vnd(v)})}
     ${row('<b>LN sau thuế</b>',o=>o===T?T.net:null,{cls:'tr-total',fmt:v=>v==null?'':vnd(v)})}
-    ${row('Giờ live (tự động, HO + MCN)',o=>o.hours||null,{fmt:v=>v==null?'–':int(v)+' h',pctOf:false})}
+    ${row('Giờ live ('+[...new Set(X.months.map(m=>m.hSrc))].sort().join(' / ')+')',o=>o.hours||null,{fmt:v=>v==null?'–':int(v)+' h',pctOf:false})}
   </tbody></table></div></div>`;
   /* theo tháng: 12 tháng gần nhất tới ngày cuối kỳ */
   const ms=monthsIn(addD(t.slice(0,8)+'01',-334),t).filter(m=>m>='2026-01'),MR=ms.map(m=>{const a=m+'-01',b=mEnd(m)<t?mEnd(m):t,x=pnlCalc(a,b);return {m,a,b,...x.T,by:x.months[0].by,has:x.months[0].hasCost}});
